@@ -12,22 +12,53 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
-Last updated: 2026-12-06. **Newest, read first: the deployment files now exist and were tested for real.** Built this session (test-first, red
-runs shown): `backend/Dockerfile`, `apps/voice/Dockerfile`, `.dockerignore` (+ `backend/.dockerignore`), `docker-compose.yml`, `deploy/Caddyfile`,
+Last updated: 2026-12-07. **Newest, read first: kahoai.in is LIVE, and the deployment files are committed and pushed (`ff98f26`).**
+
+**Live now, verified by fetching it, not by trusting a dashboard:** `https://kahoai.in` and `https://www.kahoai.in` serve the landing site
+(`marketing-site/`) from Cloudflare Pages, free, with Cloudflare's SSL and an http -> https redirect. Home, features, book-a-call, privacy and terms
+all answer 200; an unknown path answers 404; the site's own security headers are served. The Pages project is **`kaho-site`**, created by **Direct
+Upload** (the built `dist/`), NOT connected to git: **a push to GitHub does NOT update the website**, someone must re-upload or the project must be
+recreated as git-connected.
+
+**Domain.** `kahoai.in` is on Cloudflare (Free plan) in the account `Theciphera125@gmail.com`, account id `f6569979c94ec6e3cf4dc5873ee2024a`.
+Registrar is still **GoDaddy**; nameservers were moved to `katja.ns.cloudflare.com` / `rodrigo.ns.cloudflare.com` on 2026-12-06 evening and the `.in`
+registry published the change overnight (active 2026-12-07 01:34). **E-mail was preserved and is working**: MX (secureserver), SPF, DMARC,
+autodiscover SRV and both GoDaddy DKIM records (`secureserver1/2._domainkey`, added by hand because Cloudflare's scan missed them) all resolve. The
+apex's two old GoDaddy parking A records were replaced by `CNAME kahoai.in -> kaho-site.pages.dev`.
+
+**Still to deploy, all blocked on ONE decision: where the backend server lives.** `app.` (Studio), `admin.` (admin site) and `voice.` (phone server)
+have no DNS records and no Pages projects yet. The Studio and admin site are useless until the API exists anyway (no plan, no login, no data).
+Hosting facts checked on 2026-12-06/07, not from memory: **Render has no Indian region** (Oregon, Ohio, Virginia, Frankfurt, Singapore);
+**Fly.io has dropped India** (17 regions, nearest Singapore); **Railway has no India** (California, Virginia, Amsterdam, Singapore). Singapore instead
+of Mumbai costs roughly 150-200ms of extra silence per turn, because every turn crosses the network three times. Real options: **DigitalOcean
+Bangalore ~$12/month** (2 GB; their own page confirms the datacenter and price; `docker-compose.yml` runs on it unchanged) or **Oracle Cloud Always
+Free in Mumbai/Hyderabad** (free forever, ~2 Arm cores and 12 GB, but arm64 so the images need rebuilding, and free Indian capacity is often
+unavailable). DigitalOcean is **not** free: its signup credit is disputed ($200/60 days vs $5/90 days per DigitalOcean's own forum) and the GitHub
+Student Pack credit ended 2026-07-31. `render.yaml` is kept and works, as the owner's original preference.
+
+**A blocker for the Studio and admin sites: the Cloudflare GitHub App is installed on the WRONG GitHub account.** Chrome is signed in as
+`Adinair01`, but the repository is `ciphera125/KahoAi` (checked against GitHub's API: a separate user account). Cloudflare lists repositories by
+installation, so it cannot see the repo; adding `Adinair01` as a collaborator would NOT fix it. Someone must sign in to Chrome as `ciphera125` and
+install the app there (or those two sites get Direct Upload too). The stray `Adinair01` installation can be removed at GitHub, Settings,
+Applications.
+
+**Known Cloudflare quirk, do not be alarmed by it:** attaching the custom domain showed "An unknown error occurred... Record does not exist" while
+the change had in fact already applied. Check live DNS before believing that error. Immediately after attaching, `kahoai.in` answered **522** for a
+minute because the DNS record existed before the Pages project had registered the domain; it cleared itself once the custom domain went Active.
+
+**What the deployment files are and what was proved**, built test-first on 2026-12-06 (the red run was shown first: 9 of 9 failed with no files):
+`backend/Dockerfile`, `apps/voice/Dockerfile`, `.dockerignore` (+ `backend/.dockerignore`), `docker-compose.yml`, `deploy/Caddyfile`,
 `deploy/env.*.example`, `render.yaml`, a Cloudflare Pages Function for the Studio and the admin site (`*/functions/api/[[path]].js`) with
-`wrangler.toml` for each, a `/healthz` on the phone server, and `docs/DEPLOYMENT.md` (the full plan: what goes where, the order of work, the test
-list, and what is still missing). Tests: `apps/voice/tests/test_deploy_files.py` (11), `frontend/src/apiProxy.test.js` (9),
-`admin/src/apiProxy.test.js` (1, guards against the two copies drifting). **Proved by running it, not by reading it:** both images build; the
-backend image applied all 33 migrations against a real Postgres and came up healthy in production mode; the phone server image came up healthy and
-refused every hostile request (see the session log); the whole four-service stack came up cold in one `docker compose up`; only Caddy publishes a
-port; Caddy's path allow-list on `voice.` was tested with a copy of the real config. **NOT proved:** no real call has been made on a container, the
-compose stack has never run on a real server, Caddy has never been issued a real certificate for `kahoai.in`, the Pages Function has never run on
-Cloudflare, and `render.yaml` has never been applied to a Render account. **Hosting decision, mine to recommend, yours to make:** Render Singapore
-works and is far less work (`render.yaml`), but it has no Indian region and costs roughly 150-200ms of extra silence per turn; one small Mumbai
-machine (`docker-compose.yml`) is right before paying traffic. Start on Render, move before launch. **Owner actions before anything is live** are in
-`docs/DEPLOYMENT.md` sections 1 and 6, shortest form: generate and safely store `SECRETS_KEY`, rotate the keys pasted into chat, close Supabase's
-network access, and remember that an organization with no confirmed plan sees only the rate card. Nothing was committed this session; `git status`
-shows the new files. Earlier header follows.
+`wrangler.toml` for each, a `/healthz` on the phone server, and `docs/DEPLOYMENT.md` (**read this before deploying anything**: what goes where, the
+order of work, the test list, and section 6, what deployment does NOT solve). Tests: `apps/voice/tests/test_deploy_files.py` (11),
+`frontend/src/apiProxy.test.js` (9), `admin/src/apiProxy.test.js` (1, so the two copies of the proxy cannot drift). Proved by running: both images
+build and run non-root with no secret inside; the backend image applied all 33 migrations against a real Postgres and came up healthy in production
+mode; the four-service stack came up cold in one command; only Caddy publishes a port; Caddy's path allow-list was tested with a copy of the real
+config. **Never proved:** no real call has been made on a container, the compose stack has never run on a real server, Caddy has never been issued a
+real certificate, and `render.yaml` has never been applied to a Render account. Tests at the push: voice 1088, backend 1081 (34 skipped), Studio 95,
+admin 9, marketing 69; ruff and eslint clean; all sites build.
+
+Earlier header follows (still true for everything before the deployment work).
 
 Last updated: 2026-11-25 (deployment planning, discussion only, no code changed since `0437bef`). **Newest, read first:** the owner owns `kahoai.in` and
 asked to make the system deploy-ready. Nothing was built yet; the plan and open decisions are in the last session-log entry ("2026-11-25: deployment
@@ -2567,7 +2598,7 @@ Calendly token from the owner, then a real read-only check and ONE real test boo
 **Not done and still unproven.** Two simultaneous real calls; a full Hindi call; a real call on today's phone-server code; `redact_usage` effect in
 Deepgram's usage records; GitHub CI (`gh` not installed).
 
-## 2026-12-06: deployment files built and attacked (nothing committed by this session)
+## 2026-12-06: deployment files built and attacked (committed and pushed the next day as `ff98f26`)
 
 Owner asked for everything: Docker, the frontend, the backend, the admin site, a detailed deployment plan, and the system made secure and checked so
 that nothing is broken. Hosting preferences given: Cloudflare for the front ends, Render for the backend, domain `kahoai.in` owned.
@@ -2600,3 +2631,30 @@ login, no backup of the voice server's volumes, DPDP still with the CA).
 
 **Still unproven, unchanged from before:** two simultaneous real calls, a full Hindi call, a real call on the current phone-server code, Calendly
 against the real API, and GitHub CI (`gh` not installed).
+
+## 2026-12-07: kahoai.in live on Cloudflare; the backend host is the only thing left
+
+Continues the 2026-12-06 entry below. The owner asked where to deploy the backend for low latency on no budget, told Claude to push everything, and
+opened Chrome with Cloudflare already signed in, saying to do whatever was needed in Workers and Pages.
+
+**Pushed.** `ff98f26`, all the deployment work of 2026-12-06. Nothing is uncommitted.
+
+**Hosting advice, from facts checked live, not memory.** Render, Fly.io and Railway were each checked against their own region pages: none has an
+Indian region, and Fly.io has dropped the Mumbai one it used to have. Recommended DigitalOcean Bangalore at $12/month, or Oracle Cloud's always-free
+Mumbai tier for ₹0 with real caveats (arm64, capacity). Told the owner plainly that DigitalOcean is not free and that the student credit has ended.
+The owner has not chosen yet.
+
+**Cloudflare, done this session.** Added `kahoai.in` on the Free plan; all 10 existing records imported (another session later added the two missing
+GoDaddy DKIM records and made the nameserver change at GoDaddy itself). Created the Pages project `kaho-site` by Direct Upload of
+`marketing-site/dist` (26 files, `_headers` included), because the GitHub route was blocked (see below). Attached `kahoai.in` and `www.kahoai.in`
+once the registry published the nameservers. Verified by fetching every page over the real domain: five pages 200, unknown path 404, http 301 to
+https, SSL active, and the e-mail records still resolving afterwards.
+
+**Not done, and why.** The Studio and admin Pages projects were not created: the Cloudflare GitHub App got installed on `Adinair01`, while the repo
+belongs to `ciphera125`, and Claude would not click GitHub's Authorize button on the owner's behalf. They are blocked on the backend host in any
+case. `app.`, `admin.`, `voice.` and `api.` have no DNS records yet.
+
+**Still open for the owner,** on top of everything in `docs/DEPLOYMENT.md` sections 1 and 6: choose the backend host; sign in to Chrome as
+`ciphera125` (or accept Direct Upload for the other two sites); remember that the live website does not rebuild from git; and all the pre-existing
+items, chiefly `SECRETS_KEY` stored safely, the keys pasted into chat rotated, Supabase network access closed, and Supabase-stored recordings never
+being deleted.
