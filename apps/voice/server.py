@@ -276,6 +276,13 @@ def transfer_xml(number: str, message: str = "Connecting you now.") -> str:
     )
 
 
+@app.get("/healthz")
+async def healthz():
+    """For the host's health check: answers without a secret and says nothing about the
+    server's settings, so it is safe to leave open."""
+    return {"ok": True}
+
+
 @app.api_route("/transfer", methods=["GET", "POST"])
 async def transfer(request: Request, token: str | None = Query(None)):
     """Plivo fetches this after a transfer request and dials the human."""

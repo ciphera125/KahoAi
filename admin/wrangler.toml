@@ -1,0 +1,8 @@
+# Cloudflare Pages: the admin site (admin.kahoai.in), behind Cloudflare Access. Root directory: admin
+# The admin build imports ../frontend/src, so the Pages project must be able to read the whole repo.
+name = "kaho-admin"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+API_ORIGIN = "https://api.kahoai.in"

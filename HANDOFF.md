@@ -12,6 +12,23 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-06. **Newest, read first: the deployment files now exist and were tested for real.** Built this session (test-first, red
+runs shown): `backend/Dockerfile`, `apps/voice/Dockerfile`, `.dockerignore` (+ `backend/.dockerignore`), `docker-compose.yml`, `deploy/Caddyfile`,
+`deploy/env.*.example`, `render.yaml`, a Cloudflare Pages Function for the Studio and the admin site (`*/functions/api/[[path]].js`) with
+`wrangler.toml` for each, a `/healthz` on the phone server, and `docs/DEPLOYMENT.md` (the full plan: what goes where, the order of work, the test
+list, and what is still missing). Tests: `apps/voice/tests/test_deploy_files.py` (11), `frontend/src/apiProxy.test.js` (9),
+`admin/src/apiProxy.test.js` (1, guards against the two copies drifting). **Proved by running it, not by reading it:** both images build; the
+backend image applied all 33 migrations against a real Postgres and came up healthy in production mode; the phone server image came up healthy and
+refused every hostile request (see the session log); the whole four-service stack came up cold in one `docker compose up`; only Caddy publishes a
+port; Caddy's path allow-list on `voice.` was tested with a copy of the real config. **NOT proved:** no real call has been made on a container, the
+compose stack has never run on a real server, Caddy has never been issued a real certificate for `kahoai.in`, the Pages Function has never run on
+Cloudflare, and `render.yaml` has never been applied to a Render account. **Hosting decision, mine to recommend, yours to make:** Render Singapore
+works and is far less work (`render.yaml`), but it has no Indian region and costs roughly 150-200ms of extra silence per turn; one small Mumbai
+machine (`docker-compose.yml`) is right before paying traffic. Start on Render, move before launch. **Owner actions before anything is live** are in
+`docs/DEPLOYMENT.md` sections 1 and 6, shortest form: generate and safely store `SECRETS_KEY`, rotate the keys pasted into chat, close Supabase's
+network access, and remember that an organization with no confirmed plan sees only the rate card. Nothing was committed this session; `git status`
+shows the new files. Earlier header follows.
+
 Last updated: 2026-11-25 (deployment planning, discussion only, no code changed since `0437bef`). **Newest, read first:** the owner owns `kahoai.in` and
 asked to make the system deploy-ready. Nothing was built yet; the plan and open decisions are in the last session-log entry ("2026-11-25: deployment
 plan"). Short version: voice server and backend on ONE small server in Mumbai (AWS or DigitalOcean, owner to choose), the three websites on Cloudflare
@@ -2549,3 +2566,37 @@ versus open with activation. (4) `REQUIRE_AGENT_TEST` (two-step versus one-press
 Calendly token from the owner, then a real read-only check and ONE real test booking with the owner's own e-mail (Free plan allows 5 bookings a day).
 **Not done and still unproven.** Two simultaneous real calls; a full Hindi call; a real call on today's phone-server code; `redact_usage` effect in
 Deepgram's usage records; GitHub CI (`gh` not installed).
+
+## 2026-12-06: deployment files built and attacked (nothing committed by this session)
+
+Owner asked for everything: Docker, the frontend, the backend, the admin site, a detailed deployment plan, and the system made secure and checked so
+that nothing is broken. Hosting preferences given: Cloudflare for the front ends, Render for the backend, domain `kahoai.in` owned.
+
+**Built, test-first.** Nine deploy files plus the plan, listed in the header above. The red run was shown first: 9 of 9 tests failed because no
+deploy file existed, then green. The Pages Function's tests were proven to bite by weakening three of its guards (2 failed), and the admin drift
+test by appending one comment line (1 failed).
+
+**Found by running it, and fixed while building (these were my own new files, not product findings):**
+- A cold `docker compose up` left the phone server **not started at all**. The backend exits when the database is not up yet, `restart` brings it
+  back, but `depends_on: service_healthy` had already failed. Now `service_started`: a ringing phone must never wait for the API, and
+  `studio_link` already falls back to `data/agents.json`.
+- Health checks needed `start_period: 150s` and `start_interval: 3s`. The backend applies 33 migrations before it answers (~45s measured here) and
+  Docker's first probe otherwise waits a full 30s interval.
+- `pyyaml` was only a transitive dependency of pipecat, and the new test imports it; now declared in `requirements-dev.txt` and pinned in
+  `constraints.txt`, so a pipecat change cannot turn CI red.
+
+**Attacks run for real** against the phone server image and the backend image (production mode, real Postgres). Everything held; the detail is in
+the report given to the owner. Headlines: all three webhooks 403 without the secret *and* Plivo's signature; `/ws` 404 for forged tokens;
+FastAPI's `/docs` and `/openapi.json` are not served; 300 concurrent `/answer` requests, a 10MB body and a 50,000-character parameter all refused
+with the container still healthy; the webhook secret never appeared unmasked in the container log; the API refused a forged Host (403), a foreign
+Origin (403), an admin route from the Studio's origin (403), a form-encoded login (415); the internal API is 404 on the public port and 401 without
+its token; login locked out after 20 tries a minute; an admin sign-up was refused both with a wrong code and with an address outside the allowlist.
+
+**Findings reported, not fixed** (the owner decides): a forged `X-Forwarded-For` resets the per-IP login limit when the backend is reached without
+the proxy in front, so "never publish the backend's port" is now a security requirement and not only tidiness; the proxy still answers `Via: 1.1
+Caddy`; a 50,000-character query parameter is written to the log in full (bloat, no secret); and everything in `docs/DEPLOYMENT.md` section 6,
+which is the honest list of what deployment does not solve (Supabase recordings are never deleted, no alerting, no payment gateway, no Google
+login, no backup of the voice server's volumes, DPDP still with the CA).
+
+**Still unproven, unchanged from before:** two simultaneous real calls, a full Hindi call, a real call on the current phone-server code, Calendly
+against the real API, and GitHub CI (`gh` not installed).

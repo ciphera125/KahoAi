@@ -1,0 +1,67 @@
+# Render blueprint: the API and the phone server as two Docker web services.
+# Secrets are never written here: every `sync: false` is typed into the Render dashboard once.
+# Render has no Mumbai region (Singapore is the nearest): good for a pilot; for a public launch
+# prefer the Mumbai server in docker-compose.yml (see docs/DEPLOYMENT.md, "Voice latency").
+services:
+  - type: web
+    name: kaho-backend
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: PORT, value: "8020" }
+      - { key: INTERNAL_PORT, value: "8021" }
+      - { key: TRUST_PROXY, value: "true" }
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: PUBLIC_SCHEME, value: https }
+      - { key: PUBLIC_HOST, value: voice.kahoai.in }
+      - { key: ALLOWED_ORIGINS, value: "https://app.kahoai.in" }
+      - { key: ALLOWED_HOSTS, value: "api.kahoai.in" }
+      - { key: ADMIN_ORIGINS, value: "https://admin.kahoai.in" }
+      - { key: STUDIO_URL, value: "https://app.kahoai.in" }
+      - { key: DATABASE_SSL, value: verify }
+      - { key: SUPABASE_RECORDINGS_BUCKET, value: kaho-customer-records }
+      - { key: SUPABASE_ADMIN_BUCKET, value: kaho-admin-records }
+      - { key: DATABASE_URL, sync: false }
+      - { key: DATABASE_SSL_CA, sync: false }
+      - { key: SECRETS_KEY, sync: false }
+      - { key: INTERNAL_API_TOKEN, sync: false }
+      - { key: WEBHOOK_SECRET, sync: false }
+      - { key: ADMIN_SIGNUP_CODE, sync: false }
+      - { key: ADMIN_EMAILS, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+      - { key: PLIVO_AUTH_ID, sync: false }
+      - { key: PLIVO_AUTH_TOKEN, sync: false }
+      - { key: PLIVO_FROM_NUMBER, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
+
+  - type: web
+    name: kaho-voice
+    runtime: docker
+    region: singapore
+    plan: standard   # a call must never wait for a cold start or share a starved CPU
+    dockerfilePath: ./apps/voice/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - { key: PORT, value: "8000" }
+      - { key: PUBLIC_HOST, value: voice.kahoai.in }
+      - { key: STUDIO_INTERNAL_URL, value: "http://kaho-backend:8021" }
+      - { key: DEPLOY_REGION, value: singapore }
+      - { key: STUDIO_INTERNAL_TOKEN, sync: false }
+      - { key: WEBHOOK_SECRET, sync: false }
+      - { key: PLIVO_AUTH_ID, sync: false }
+      - { key: PLIVO_AUTH_TOKEN, sync: false }
+      - { key: DEEPGRAM_API_KEY, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
+      - { key: SMALLEST_API_KEY, sync: false }
+      - { key: ELEVENLABS_API_KEY, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }

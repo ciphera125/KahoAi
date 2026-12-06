@@ -1,0 +1,82 @@
+# One small server (Mumbai recommended): the API, the phone server and the https proxy.
+#   cp deploy/env.backend.example deploy/.env.backend   (fill in)
+#   cp deploy/env.voice.example   deploy/.env.voice     (fill in)
+#   echo "DOMAIN=kahoai.in\nACME_EMAIL=you@example.com" > deploy/.env
+#   docker compose --env-file deploy/.env up -d --build
+# Only Caddy publishes ports. The backend's internal port (8021) is reachable by the phone server
+# on the private network alone.
+services:
+  backend:
+    build: { context: ./backend }
+    env_file: deploy/.env.backend
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8020/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      # Probed every 3s until the first success, so a cold `up` does not wait a whole interval
+      # before it has ever asked.
+      start_interval: 3s
+      timeout: 5s
+      retries: 10
+      # It applies the migrations before it answers: ~45s on a laptop, longer on a small server.
+      # Too short and compose calls it unhealthy and never starts the phone server that waits for it.
+      start_period: 150s
+    networks: [private]
+
+  voice:
+    build: { context: ., dockerfile: apps/voice/Dockerfile }
+    env_file: deploy/.env.voice
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Started, not healthy: a ringing phone must never wait for the API. studio_link falls back to
+    # data/agents.json if the API does not answer within STUDIO_TIMEOUT_SECS.
+    depends_on:
+      backend: { condition: service_started }
+    volumes:
+      - voice_data:/app/data
+      - voice_logs:/app/logs
+      - voice_recordings:/app/recordings
+      - voice_leads:/app/leads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      # Probed every 3s until the first success, so a cold `up` does not wait a whole interval
+      # before it has ever asked.
+      start_interval: 3s
+      timeout: 5s
+      retries: 10
+      # The model and voice connections are opened at start-up (warm_connection), so the first
+      # health check can come well after the process is up.
+      start_period: 150s
+    networks: [private]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    env_file: deploy/.env
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [backend, voice]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [private]
+
+networks:
+  private: {}
+
+volumes:
+  voice_data: {}
+  voice_logs: {}
+  voice_recordings: {}
+  voice_leads: {}
+  caddy_data: {}
+  caddy_config: {}

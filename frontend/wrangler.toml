@@ -1,0 +1,8 @@
+# Cloudflare Pages: the Studio (app.kahoai.in). Build command: npm run build   Output: dist
+# Root directory in the Pages project: frontend
+name = "kaho-studio"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+API_ORIGIN = "https://api.kahoai.in"

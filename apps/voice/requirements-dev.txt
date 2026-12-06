@@ -1,4 +1,7 @@
 -r requirements.txt
 pytest
 pytest-asyncio
+# The deployment files are tested as data (test_deploy_files.py). It arrives with pipecat
+# today, which is not a promise: declared so a pipecat change cannot turn CI red.
+pyyaml
 ruff

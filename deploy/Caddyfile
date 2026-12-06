@@ -1,0 +1,27 @@
+# The only thing that faces the internet in the single-server setup. Caddy gets and renews the https
+# certificates by itself. DOMAIN (kahoai.in) and ACME_EMAIL come from deploy/.env.
+{
+	email {$ACME_EMAIL}
+}
+
+api.{$DOMAIN} {
+	encode zstd gzip
+	# flush_interval -1: the live transcript is a stream and must not be held back.
+	reverse_proxy backend:8020 {
+		flush_interval -1
+	}
+	header -Server
+}
+
+# Plivo reaches these four paths and nothing else. Anything else is a 404 here, so the phone server's
+# other routes (and any future one) are never public by accident.
+voice.{$DOMAIN} {
+	@plivo path /answer /hangup /transfer /ws /healthz
+	handle @plivo {
+		reverse_proxy voice:8000
+	}
+	handle {
+		respond "not found" 404
+	}
+	header -Server
+}
