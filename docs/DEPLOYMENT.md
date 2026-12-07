@@ -17,12 +17,12 @@ The domain is `kahoai.in` (owner's).
 | Admin site (`admin/`) | `admin.kahoai.in` | **Cloudflare Pages + Cloudflare Access** | Kaho staff only. Access asks for an e-mail code *before* the page loads, which replaces the ngrok tunnel. |
 | API (`backend/`) | `api.kahoai.in` | **One small server, Mumbai** (recommended) or **Render Singapore** (your preference) | See §2. |
 | Phone server (`apps/voice/`) | `voice.kahoai.in` | **Same server as the API** | Plivo must reach it at a public https address. |
-| Database + files | — | **Supabase, already `ap-south-1` (Mumbai)** | No change needed; lock its network access down (§6). |
+| Database + files | n/a | **Supabase, already `ap-south-1` (Mumbai)** | No change needed; lock its network access down (§6). |
 
 ### Why the API and the phone server share one machine
 The backend listens on **two** ports: `8020` is the public API, `8021` is the
 internal one the phone server uses to read each call's agent and send
-transcripts back. `8021` has no cookie login — it is guarded by a shared token
+transcripts back. `8021` has no cookie login: it is guarded by a shared token
 and by never being public. On one machine it stays on the private Docker
 network. Split across two hosts, `8021` must be opened to the internet, which
 is a door that should not exist.
@@ -31,7 +31,7 @@ is a door that should not exist.
 
 ## 2. Render vs. a Mumbai server: the honest answer
 
-You asked for Render, and **Render will work** — `render.yaml` in the repo
+You asked for Render, and **Render will work**: `render.yaml` in the repo
 deploys both services as Docker web services, and I have kept it. Two things
 you should know before choosing it:
 
@@ -65,7 +65,7 @@ share CPU**. A sleeping phone server means a ringing phone and nobody there.
 
 Do these in order. Nothing later works if something earlier is skipped.
 
-### Step 0 — Secrets, once (30 minutes, you, not Claude)
+### Step 0: Secrets, once (30 minutes, you, not Claude)
 ```bash
 openssl rand -hex 32   # SECRETS_KEY       (encrypts stored provider credentials)
 openssl rand -hex 32   # INTERNAL_API_TOKEN (backend <-> phone server)
@@ -79,7 +79,7 @@ openssl rand -hex 24   # ADMIN_SIGNUP_CODE  (needed to create an admin account)
   keys (`HANDOFF.md` has been listing these for weeks). Delete the Google key.
 - Keep the old values until the new ones are in place, then restart.
 
-### Step 1 — Supabase hardening (20 minutes)
+### Step 1: Supabase hardening (20 minutes)
 1. Project Settings → Database → **Network restrictions**: allow only the
    server's address (Render gives static outbound IPs; a Mumbai VM has one IP).
    Right now it is open to every address on the internet.
@@ -92,7 +92,7 @@ openssl rand -hex 24   # ADMIN_SIGNUP_CODE  (needed to create an admin account)
    port 6543 outright (migrations and live transcripts need a real session).
 5. Run `scripts/harden_recordings_bucket.py` if it has never been run.
 
-### Step 2 — DNS at Cloudflare (15 minutes)
+### Step 2: DNS at Cloudflare (15 minutes)
 | Name | Type | Value | Proxy |
 |---|---|---|---|
 | `kahoai.in` | Pages | the landing Pages project | Proxied |
@@ -109,7 +109,7 @@ a hop to every packet and risks idle-timeout disconnections mid-call.
 (On Render, `api` and `voice` are CNAMEs to the Render service addresses
 instead; `voice` still grey-cloud.)
 
-### Step 3 — The three websites on Cloudflare Pages (45 minutes)
+### Step 3: The three websites on Cloudflare Pages (45 minutes)
 Three separate Pages projects, all from this repo:
 
 | Project | Root directory | Build command | Output |
@@ -129,11 +129,11 @@ the picture, and lets the page's security policy stay `connect-src 'self'`.
 **The address comes from that setting only, never from the request**, so the
 function cannot be turned into an open relay.
 
-Then: **Cloudflare Access on `admin.kahoai.in`** — Zero Trust → Access →
+Then: **Cloudflare Access on `admin.kahoai.in`**: Zero Trust → Access →
 Applications → Self-hosted → allow only your two admin e-mail addresses. This
 is a second lock in front of the admin site's own password login.
 
-### Step 4 — The two servers
+### Step 4: The two servers
 **On Render** (your preference):
 1. New → Blueprint → point at this repo. It reads `render.yaml`.
 2. Fill in every variable marked `sync: false` in the dashboard. They are
@@ -155,7 +155,7 @@ docker compose ps        # all three healthy
 Caddy gets the https certificates for `api.` and `voice.` by itself. The
 firewall needs only 22, 80 and 443 open.
 
-### Step 5 — Plivo (15 minutes)
+### Step 5: Plivo (15 minutes)
 In the Plivo console, on your number's application:
 - Answer URL: `https://voice.kahoai.in/answer?secret=<WEBHOOK_SECRET>` (POST)
 - Hangup URL: `https://voice.kahoai.in/hangup?secret=<WEBHOOK_SECRET>` (POST)
@@ -163,14 +163,14 @@ In the Plivo console, on your number's application:
   Plivo's V3 signature, and rebuilds the signed URL from `PUBLIC_HOST`, so
   `PUBLIC_HOST` must be exactly `voice.kahoai.in`.
 
-### Step 6 — First accounts
+### Step 6: First accounts
 1. Open `https://admin.kahoai.in` (through Cloudflare Access), sign up with an
    address in `ADMIN_EMAILS` **and** the `ADMIN_SIGNUP_CODE`. Nothing else can
    ever create an admin account.
 2. Open `https://app.kahoai.in`, create the organization; whoever creates it is
    its admin.
 3. In the admin site, give that organization a plan and confirm it. **Without
-   an active plan the Studio shows only the rate card** — every other API route
+   an active plan the Studio shows only the rate card**, and every other API route
    answers 402. This is by design and it will look like a broken deploy if you
    forget.
 
