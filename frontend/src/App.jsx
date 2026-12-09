@@ -31,11 +31,12 @@ export default function App() {
   if (pathname === "/support") return <SupportSignIn />; // opened from the admin site, whoever is signed in here
   if (me === undefined) return <Spinner />;
   if (!me) return <SignIn />;
-  // No plan, no Studio: until the organization's plan is active the only screen is the rate card.
-  if (me.billing?.locked) return <ChoosePlan />;
+  // No plan: the Studio still opens, to look around with 0 minutes (owner, 2026-12-10). The server refuses every
+  // change until a plan is paid for; the rate card is its own page, /plans, reached from the minutes badge.
   return (
     <TagsProvider>
       <Routes>
+        <Route path="/plans" element={<ChoosePlan />} />
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/calls" element={<Calls />} />

@@ -3,8 +3,8 @@
 // HttpOnly cookie); a 401 means the session ended, handled by the auth layer.
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
-// A 402 with a `subscription_*` code means the organization's plan is not open: the page asks who is signed in
-// again, and the app shows the plan screen instead of an error on whatever was being loaded.
+// A 402 with a `subscription_*` code means the organization's plan is not open, so a change was refused: the page
+// asks who is signed in again (the minutes badge updates), and the error's own words say to choose a plan.
 let onPaymentRequired = () => {};
 export const setPaymentRequiredHandler = (fn) => { onPaymentRequired = fn; };
 

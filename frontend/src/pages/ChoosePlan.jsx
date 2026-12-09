@@ -1,6 +1,7 @@
-// The first thing a new organization sees, and what any organization sees while its plan is not open: the rate
-// card, one plan to choose, and where things stand. The Studio opens by itself the moment the plan is active.
+// The rate card, at /plans: one plan to choose, and where things stand. Reached from the minutes badge; the Studio
+// itself is open to look around without a plan (owner, 2026-12-10), and minutes arrive once payment is confirmed.
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { get, post } from "../api.js";
 import { can, useAuth } from "../auth.jsx";
 import { lockCopy, planFacts, rupees } from "../billing.js";
@@ -11,11 +12,12 @@ import { Icon, Spinner, useToast } from "../ui.jsx";
 
 export default function ChoosePlan() {
   const { me, refresh, signOut } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const [plans, setPlans] = useState(null);
   const [overview, setOverview] = useState(null);
   const [busy, setBusy] = useState(null);
-  const lock = me.billing;
+  const lock = me.billing ?? {};
   const copy = lockCopy(lock.reason);
   const allowed = can(me, "billing.manage");
 
@@ -42,6 +44,7 @@ export default function ChoosePlan() {
         <span className="grow" />
         <span className="muted ellip">{me.name} · {me.org_name}</span>
         <OrgSwitcher />
+        <button type="button" className="ghost" onClick={() => navigate("/dashboard")}><Icon name="back" />Back to the Studio</button>
         <button type="button" className="ghost" onClick={signOut}><Icon name="out" />Sign out</button>
       </header>
       <section className="plan-intro">

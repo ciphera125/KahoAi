@@ -66,22 +66,40 @@ describe("the rate card", () => {
   });
 });
 
-describe("no plan, no Studio", () => {
-  it("a new organization is locked: it can see who it is and choose a plan, and nothing else", async () => {
+describe("no plan: the Studio opens to look around, with 0 minutes, and changes nothing", () => {
+  it("a new organization can open every page of the Studio, with 0 minutes", async () => {
     const b = await owner();
     const me = await b.get("/api/me");
     expect(me.status).toBe(200);
     expect(me.body.billing).toMatchObject({ locked: true, reason: "subscription_required", status: null, minutes_left: 0 });
-    for (const path of ["/api/agents", "/api/calls", "/api/contacts", "/api/dashboard", "/api/numbers", "/api/bulk-calls", "/api/tasks"]) {
-      const r = await b.get(path);
-      expect(r.status, path).toBe(402);
-      expect(r.body.code, path).toBe("subscription_required");
-      expect(r.body.error, path).toMatch(/plan/i);
-    }
-    for (const path of ["/api/plans", "/api/billing", "/api/orgs", "/api/notifications", "/api/billing/summary"]) {
+    for (const path of ["/api/agents", "/api/calls", "/api/contacts", "/api/dashboard", "/api/numbers", "/api/bulk-calls", "/api/tasks",
+      "/api/plans", "/api/billing", "/api/orgs", "/api/notifications", "/api/billing/summary"]) {
       expect((await b.get(path)).status, path).toBe(200);
     }
-    expect((await b.post("/api/agents").send({ name: "x", prompt: "y" })).status).toBe(402);
+  });
+
+  it("but cannot create, change or delete anything until a plan is paid for, and is told why", async () => {
+    const b = await owner();
+    const tries = [
+      () => b.post("/api/agents").send({ name: "x", prompt: "y" }),
+      () => b.post("/api/contacts").send({ name: "Ravi", number: "9876543210" }),
+      () => b.post("/api/numbers").send({ provider: "plivo", number: OURS, credentials: { auth_id: "MAID123", auth_token: "t" } }),
+      () => b.put("/api/org/settings").send({}),
+      () => b.patch("/api/agents/ag_x").send({ name: "y" }),
+      () => b.delete("/api/contacts/c_x"),
+    ];
+    for (const t of tries) {
+      const r = await t();
+      expect(r.status, `${r.req.method} ${r.req.path}`).toBe(402);
+      expect(r.body.code).toBe("subscription_required");
+      expect(r.body.error).toMatch(/plan/i);
+    }
+    expect((await db.query("SELECT count(*)::int AS n FROM agents WHERE org_id = $1", [b.user.org_id])).rows[0].n).toBe(0);
+  });
+
+  it("can still choose a plan, and the billing pages work", async () => {
+    const b = await owner();
+    expect((await b.post("/api/billing/subscribe").send({ plan_id: "start" })).status).toBe(200);
   });
 
   it("choosing a plan is not paying for it: the organization stays locked until the plan is active", async () => {
@@ -89,8 +107,10 @@ describe("no plan, no Studio", () => {
     const r = await b.post("/api/billing/subscribe").send({ plan_id: "growth" });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ status: "pending", plan_id: "growth", locked: true, reason: "subscription_pending" });
-    expect((await b.get("/api/agents")).status).toBe(402);
-    expect((await b.get("/api/agents")).body.code).toBe("subscription_pending");
+    expect((await b.get("/api/agents")).status).toBe(200);
+    const write = await b.post("/api/agents").send({ name: "x", prompt: "y" });
+    expect(write.status).toBe(402);
+    expect(write.body.code).toBe("subscription_pending");
     const sub = (await db.query("SELECT status, balance_minutes, terms FROM subscriptions WHERE org_id = $1", [b.user.org_id])).rows[0];
     expect(sub.status).toBe("pending");
     expect(sub.balance_minutes).toBe(0); // no minutes until it is paid for
@@ -128,11 +148,12 @@ describe("no plan, no Studio", () => {
   it("a plan that lapses, or is suspended, locks the organization again with its own reason", async () => {
     const b = await subscribed("start");
     await db.query("UPDATE subscriptions SET status = 'suspended' WHERE org_id = $1", [b.user.org_id]);
-    const r = await b.get("/api/agents");
+    expect((await b.get("/api/agents")).status).toBe(200);
+    const r = await b.post("/api/agents").send({ name: "x", prompt: "y" });
     expect(r.status).toBe(402);
     expect(r.body.code).toBe("subscription_suspended");
     await db.query("UPDATE subscriptions SET status = 'expired' WHERE org_id = $1", [b.user.org_id]);
-    expect((await b.get("/api/agents")).body.code).toBe("subscription_expired");
+    expect((await b.post("/api/agents").send({ name: "x", prompt: "y" })).body.code).toBe("subscription_expired");
   });
 
   it("starts the plan at once when the owner has switched on automatic activation, but never Enterprise", async () => {
@@ -474,14 +495,14 @@ describe("the timer that turns the month over", () => {
     const r = await runLocked();
     expect(r.expired).toEqual([lapsed.user.org_id]);
     expect(r.reminded).toEqual([ending.user.org_id]);
-    expect((await lapsed.get("/api/agents")).body.code).toBe("subscription_expired");
+    expect((await lapsed.post("/api/agents").send({ name: "x", prompt: "y" })).body.code).toBe("subscription_expired");
     expect((await ending.get("/api/agents")).status).toBe(200);
   });
 
   it("a lapsed plan is locked even before the timer has run", async () => {
     const b = await subscribed("start");
     await db.query("UPDATE subscriptions SET period_end = now() - interval '1 minute' WHERE org_id = $1", [b.user.org_id]);
-    const r = await b.get("/api/agents");
+    const r = await b.post("/api/agents").send({ name: "x", prompt: "y" });
     expect(r.status).toBe(402);
     expect(r.body.code).toBe("subscription_expired");
   });
