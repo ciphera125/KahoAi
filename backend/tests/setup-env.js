@@ -31,3 +31,6 @@ process.env.REQUIRE_AGENT_TEST = "false";
 process.env.BILLING_ENFORCED = "false";
 process.env.ADMIN_SIGNUP_CODE = "test-admin-setup-code-0123456789";
 process.env.ADMIN_ORIGINS = "http://localhost:5174";
+// Google sign-in: test values only. Google's token endpoint is stubbed in tests/googleSignIn.test.js.
+process.env.GOOGLE_CLIENT_ID = "1234567890-testclient.apps.googleusercontent.com";
+process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";

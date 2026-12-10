@@ -936,3 +936,13 @@ img, video, audio { max-width: 100%; }
   .actions { flex-wrap: wrap; }
   .actions > button, .actions > .btn { flex: 1 1 auto; }
 }
+
+/* "Continue with Google" on the sign-in page (Google's guidelines: its G mark, a plain light or dark button). */
+.or-line { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) 0; color: var(--text-3, var(--text-2)); font-size: 12px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 44px; border: 1px solid var(--border);
+  border-radius: var(--r-md); background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
+.google-btn:hover { background: var(--surface-2); }
+.google-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.google-err { margin: var(--s4) 0 0; padding: var(--s3); border-radius: var(--r-md); border: 1px solid var(--danger, #c0392b);
+  background: color-mix(in srgb, var(--danger, #c0392b) 10%, transparent); color: var(--text); font-size: 13px; }

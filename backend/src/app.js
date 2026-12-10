@@ -15,6 +15,7 @@ import { adminLimiter, ipLimiter, sessionLimiter } from "./middleware/rateLimit.
 import { requireServiceToken } from "./middleware/internal.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import apiRouter from "./routes/index.js";
+import { maskUrl } from "./services/googleAuth.js";
 import adminRouter from "./routes/admin.js";
 import internalRouter from "./routes/internal.js";
 
@@ -23,6 +24,7 @@ export function createApp() {
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy ? 1 : false);
   app.use(pinoHttp({ logger, genReqId: (req) => req.headers["x-request-id"]?.slice(0, 64) || randomUUID(),
+    serializers: { req: (req) => ({ ...req, url: maskUrl(req.url) }) }, // Google's code and our state never reach the log
     autoLogging: config.NODE_ENV !== "test" }));
 
   app.get("/healthz", (_req, res) => res.json({ ok: true }));

@@ -173,6 +173,16 @@ In the Plivo console, on your number's application:
    an active plan the Studio shows only the rate card**, and every other API route
    answers 402. This is by design and it will look like a broken deploy if you
    forget.
+4. **Google sign-in ("Continue with Google").** Set `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` on the API server (Google Cloud project `kaho-ai-517319`,
+   client "Kaho Studio Web"), and `STUDIO_URL=https://app.kahoai.in`. Then, in Google
+   Cloud, Google Auth Platform, Clients, "Kaho Studio Web", add exactly:
+   - Authorised JavaScript origin: `https://app.kahoai.in`
+   - Authorised redirect URI: `https://app.kahoai.in/api/auth/google/callback`
+
+   Without those two lines Google refuses with `redirect_uri_mismatch`. The app is
+   already "In production" (anyone with a Google account) and `kahoai.in` is an
+   authorised domain. Changes at Google can take minutes to a few hours.
 
 ---
 

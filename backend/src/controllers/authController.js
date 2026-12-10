@@ -6,13 +6,61 @@ import { cookieOptions, DEVICE_COOKIE, SESSION_COOKIE } from "../middleware/auth
 import { note } from "./notify.js";
 import * as Audit from "../models/Audit.js";
 import { forbidden } from "../utils/errors.js";
+import { config } from "../config/env.js";
+import { logger } from "../utils/logger.js";
+import * as Google from "../services/googleAuth.js";
 
-async function signedIn(req, res, user) {
+async function startSessionCookies(req, res, user) {
   res.cookie(SESSION_COOKIE, await User.startSession(user.id, user.org_id), cookieOptions(User.SESSION_SECS));
   if (!(await User.knowsDevice(user.id, req.cookies?.[DEVICE_COOKIE]))) {
     res.cookie(DEVICE_COOKIE, await User.issueDevice(user.id), cookieOptions(User.DEVICE_SECS));
   }
+}
+
+async function signedIn(req, res, user) {
+  await startSessionCookies(req, res, user);
   res.json(user);
+}
+
+// "Continue with Google". Both steps are browser navigations, so they answer with redirects: into the Studio,
+// or back to its sign-in page with ?google_error=<one of a fixed set of codes>.
+const studio = () => config.studioUrl.replace(/\/+$/, "");
+const flowCookie = (maxAgeSecs) => ({ httpOnly: true, sameSite: "lax", secure: config.cookieSecure, path: Google.FLOW_PATH, maxAge: maxAgeSecs * 1000 });
+const backWith = (res, code) => res.redirect(302, `${studio()}/?google_error=${encodeURIComponent(code)}`);
+const text = (v, max) => (typeof v === "string" && v.length <= max ? v : null);
+
+export async function googleStart(req, res) {
+  if (!Google.configured()) return backWith(res, "unconfigured");
+  const organization = text(req.query.organization ?? "", 1000), invite = text(req.query.invite ?? "", 1000);
+  if (organization === null || organization.trim().length > 80) return backWith(res, "organization");
+  if (invite === null || invite.trim().length > 200) return backWith(res, "invite");
+  const { url, sealed } = Google.begin({ organization: organization.trim(), invite: invite.trim() });
+  res.cookie(Google.FLOW_COOKIE, sealed, flowCookie(Google.FLOW_SECS));
+  res.redirect(302, url);
+}
+
+export async function googleCallback(req, res) {
+  const flow = Google.resume(req.cookies?.[Google.FLOW_COOKIE], text(req.query.state, 200));
+  res.clearCookie(Google.FLOW_COOKIE, { path: Google.FLOW_PATH }); // each start is used once, whatever happens next
+  if (!flow) return backWith(res, "state");
+  if (req.query.error) return backWith(res, "cancelled");
+  try {
+    const who = await Google.exchange(text(req.query.code, 2048), flow.nonce);
+    const { user, created } = await User.googleAccount({ ...who, organization: flow.organization, invite: flow.invite });
+    if (created) {
+      await Activity.add(user.org_id, "account", user.role === "admin" ? `${user.name} created ${user.org_name} with Google`
+        : `${user.name} joined ${user.org_name} as ${roleLabel(user.role)} with Google`, { view: "team", actor: user.name }).catch(() => {});
+    }
+    await startSessionCookies(req, res, user);
+    res.redirect(302, `${studio()}/`);
+  } catch (err) {
+    if (err instanceof Google.GoogleError || err instanceof User.GoogleRefusal) {
+      logger.warn({ reason: err.message }, "google sign-in refused");
+      return backWith(res, err.code);
+    }
+    logger.error({ err: err.message }, "google sign-in failed");
+    return backWith(res, "server");
+  }
 }
 
 /** Kaho support, from the admin site: a one-use link becomes a short session, and the person's team is told. */

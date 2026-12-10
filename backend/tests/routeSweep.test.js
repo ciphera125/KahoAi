@@ -25,6 +25,7 @@ function routes() {
 const ALL = routes();
 // What may be asked without signing in: signing in and up themselves, and nothing else.
 const OPEN = new Set(["/api/auth/state", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/support-signin",
+  "/api/auth/google/start", "/api/auth/google/callback", // Continue with Google: the sign-in itself, both browser redirects
   "/api/admin/auth/state", "/api/admin/auth/signup", "/api/admin/auth/login", "/api/admin/auth/logout"]);
 
 

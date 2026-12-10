@@ -78,29 +78,63 @@ export async function signUp(fields) {
   const { name, email, password, organization } = checkSignUp(fields);
   const salt = randomBytes(16);
   const hash = await scryptHashAsync(password, salt); // before the transaction: it is slow
+  return asSystem((db) => createAccount(db, { name, email, organization, invite: fields.invite, salt: salt.toString("hex"), hash }));
+}
+
+/** A new person: their own organization (as its admin), or the invite's organization at the invite's role. */
+async function createAccount(db, { name, email, organization, invite, salt, hash, googleSub = null }) {
+  let orgId, role, inviteRole = null;
+  if (invite) {
+    const used = await Invite.consume(db, invite);
+    if (!used) throw new AuthError(BAD_INVITE, 403);
+    orgId = used.org_id;
+    inviteRole = used.role; // what the code was made for, never what the person asked for
+    role = "member";
+  } else {
+    orgId = `org_${hexId()}`;
+    role = "admin";
+    await db.query("INSERT INTO organizations (id, name) VALUES ($1, $2)", [orgId, organization]);
+  }
+  const taken = await db.query("SELECT 1 FROM users WHERE email = $1", [email]);
+  if (taken.rowCount) throw new ValidationError("an account with this email already exists; sign in");
+  const id = `u_${hexId()}`;
+  await db.query(`INSERT INTO users (id, name, email, company, role, salt, hash, org_id, google_sub) VALUES ($1, $2, $3, '', $4, $5, $6, $7, $8)`,
+    [id, name, email, role, salt, hash, orgId, googleSub]);
+  // The membership is made by a trigger from users.role; the code's own role replaces the default one.
+  if (inviteRole) await db.query("UPDATE memberships SET role = $3 WHERE user_id = $1 AND org_id = $2", [id, orgId, inviteRole]);
+  const { rows } = await db.query(`SELECT ${USER_COLS} FROM users u JOIN memberships m ON m.user_id = u.id AND m.org_id = u.org_id
+    JOIN organizations o ON o.id = m.org_id WHERE u.id = $1`, [id]);
+  return publicUser(rows[0]);
+}
+
+/** Why a Google sign-in was refused, as one of the codes the sign-in page knows. */
+export class GoogleRefusal extends Error {
+  constructor(code) { super(code); this.code = code; }
+}
+
+/**
+ * The account for a Google identity Google has checked: the one already linked to it, or a new one (its own
+ * organization, or the invite's). An existing account with the same e-mail is never taken over: whoever holds
+ * that password must stay the only way in (owner's rule, 2026-12-11), so that is refused, not merged.
+ * Returns { user, created }.
+ */
+export async function googleAccount({ sub, email, name, organization = "", invite = "" }) {
+  organization = words(organization);
+  if (organization.length > 80) throw new GoogleRefusal("organization");
+  if (wrongKind(invite) || String(invite).length > 200) throw new GoogleRefusal("invite");
   return asSystem(async (db) => {
-    let orgId, role, inviteRole = null;
-    if (fields.invite) {
-      const used = await Invite.consume(db, fields.invite);
-      if (!used) throw new AuthError(BAD_INVITE, 403);
-      orgId = used.org_id;
-      inviteRole = used.role; // what the code was made for, never what the person asked for
-      role = "member";
-    } else {
-      orgId = `org_${hexId()}`;
-      role = "admin";
-      await db.query("INSERT INTO organizations (id, name) VALUES ($1, $2)", [orgId, organization]);
+    const { rows: [known] } = await db.query(`SELECT ${USER_COLS}, u.disabled_at FROM users u JOIN memberships m ON m.user_id = u.id
+      JOIN organizations o ON o.id = m.org_id WHERE u.google_sub = $1 ORDER BY (m.org_id = u.org_id) DESC, m.created_at LIMIT 1`, [sub]);
+    if (known) {
+      if (known.disabled_at) throw new GoogleRefusal("disabled");
+      return { user: publicUser(known), created: false };
     }
-    const taken = await db.query("SELECT 1 FROM users WHERE email = $1", [email]);
-    if (taken.rowCount) throw new ValidationError("an account with this email already exists; sign in");
-    const id = `u_${hexId()}`;
-    await db.query(`INSERT INTO users (id, name, email, company, role, salt, hash, org_id) VALUES ($1, $2, $3, '', $4, $5, $6, $7)`,
-      [id, name, email, role, salt.toString("hex"), hash, orgId]);
-    // The membership is made by a trigger from users.role; the code's own role replaces the default one.
-    if (inviteRole) await db.query("UPDATE memberships SET role = $3 WHERE user_id = $1 AND org_id = $2", [id, orgId, inviteRole]);
-    const { rows } = await db.query(`SELECT ${USER_COLS} FROM users u JOIN memberships m ON m.user_id = u.id AND m.org_id = u.org_id
-      JOIN organizations o ON o.id = m.org_id WHERE u.id = $1`, [id]);
-    return publicUser(rows[0]);
+    if ((await db.query("SELECT 1 FROM users WHERE email = $1", [email])).rowCount) throw new GoogleRefusal("exists");
+    // No password: a random value in the hash column, which no scrypt output will ever equal.
+    const user = await createAccount(db, { name, email, invite: invite || null, googleSub: sub,
+      organization: organization || `${name}'s team`.slice(0, 80), salt: randomBytes(16).toString("hex"), hash: randomBytes(32).toString("hex") })
+      .catch((err) => { throw err instanceof AuthError ? new GoogleRefusal("invite") : err; });
+    return { user, created: true };
   });
 }
 

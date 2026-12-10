@@ -98,6 +98,12 @@ const schema = z.object({
   ADMIN_SIGNUP_CODE: z.string().min(16, "ADMIN_SIGNUP_CODE must be at least 16 characters").optional().or(z.literal("")),
   ADMIN_AUTH_RATE_LIMIT_PER_MIN: int(10, 1, 1000),
   ADMIN_RATE_LIMIT_PER_MIN: int(300, 1, 100000),
+  // "Continue with Google" on the Studio's sign-in page. Without both, the button says it is not set up.
+  // The return address Google sends people back to is the Studio's own (STUDIO_URL, else the first allowed
+  // origin) + /api/auth/google/callback, and it must be listed on the Google client, exactly.
+  GOOGLE_CLIENT_ID: z.string().regex(/^[0-9A-Za-z.-]+\.apps\.googleusercontent\.com$/, "GOOGLE_CLIENT_ID must end in .apps.googleusercontent.com")
+    .or(z.literal("")).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
 });
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
