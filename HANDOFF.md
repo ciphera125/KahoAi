@@ -12,7 +12,59 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
-Last updated: 2026-12-07. **Newest, read first: kahoai.in is LIVE, and the deployment files are committed and pushed (`ff98f26`).**
+Last updated: 2026-12-11. **Newest, read first: Google sign-in is built and pushed (`4c5b723`), Aayushi's "look around without a plan"
+is merged (`480566a`), and the backend host is now AWS Mumbai, waiting on two answers from the owner.** Session log entry "2026-12-11" has the detail.
+
+**Git.** `main` == `origin/main` at `4c5b723`, working tree clean before this handoff edit. `origin/website-redesign` (Aayushi) is behind `main`;
+she should pull `main` before her next change. GitHub CI was NOT checked for this push (`gh` is not installed).
+
+**Backend host: AWS, Mumbai (`ap-south-1`). Nothing is created yet.** Account `kahoai` (804253135234), signed in in the owner's Chrome. Billing,
+Credits shows **$100.00 "AWS Free Tier" credit, active, $0 used, expires 2027-12-10**. The account is on AWS's **Free plan: it closes about 6 months
+after sign-up (around 2027-06-10) or when the credit is used up, unless upgraded to a paid plan** (upgrading keeps unused credit). **AWS Activate**
+($1,000 tier) was applied for on 2026-12-10; answer expected around Dec 16-22 by e-mail to `aditya@kahoai.in`. The AWS MCP tool here has NO
+credentials; work through the console in Chrome (or CloudShell inside it). Agreed shape, priced from AWS's own price list (published 2026-12-10):
+one **t4g.small** (ARM, 2 vCPU, 2 GB, $0.0112/h = $8.18/month) + public IPv4 (~$3.65) + 20 GB gp3 (~$2) = **~$14/month, so ~7 months on $100**.
+ARM on purpose: this Mac is ARM, so the Docker images already built and tested here run unchanged. t4g.medium (4 GB) is ~$22/month if needed.
+**Waiting on the owner:** (1) which address gets a $5/month budget alert (`aditya@kahoai.in` or `adityanair5002@gmail.com`), (2) "go" to create the
+budget and the server. Then: import `~/.ssh/kaho_oracle.pub`, Ubuntu 24.04 ARM, security group 22 (owner's IP only)/80/443, Elastic IP, Docker,
+code copied without GitHub access, `deploy/.env*` from the local settings (same `SECRETS_KEY`, or stored Plivo credentials become unreadable),
+`docker compose up`, Cloudflare DNS `api` (proxied ok) and `voice` (DNS only), attack pass. **Ask before** switching the Plivo number to
+`voice.kahoai.in` and before locking Supabase's network access to the server's IP.
+
+**Oracle Cloud: blocked, do not keep retrying.** Sign-up got to the card step (tenancy name `adityanair5002`, home region India West (Mumbai),
+e-mail verified), but the CyberSource card frame crashed in Chrome twice and Oracle then answered "Number of requests reached. Contact Oracle
+support." Repeated card attempts risk a permanent refusal. If wanted later: one try after 24h in Safari, or Oracle's support chat.
+**Azure for Students** (checked on Microsoft's offer page): $100 for 12 months, no card, college e-mail, **one subscription per student, not
+transferable**; told the owner not to use someone else's college e-mail (Microsoft can switch it off, taking the phone line with it). Central India
+prices: B1ms 2 GB ~$16/month, B2pls_v2 4 GB ~$23. **Running on this Mac with a Cloudflare Tunnel** was offered as the ₹0 fallback (not set up).
+
+**SSH key for the server:** `~/.ssh/kaho_oracle` (ed25519, no passphrase, comment `kaho-oracle-server`), private half on this Mac only. The name
+says Oracle but it is meant for whichever server we use.
+
+**Google sign-in ("Continue with Google"), built test-first and pushed.** Google Cloud project **`kaho-ai-517319`** ("Kaho ai"), in Google
+account `adityanair5002@gmail.com`; consent screen "Kaho AI", **External, In production** (anyone with a Google account; scopes openid, email,
+profile only, so no Google review; no logo on purpose, a logo would force review); home/privacy/terms `https://kahoai.in`, `/privacy`, `/terms`;
+authorised domain `kahoai.in`. Web client **"Kaho Studio Web"**: origin `http://localhost:5173`, redirect
+`http://localhost:5173/api/auth/google/callback`. **Add the `https://app.kahoai.in` origin and `.../api/auth/google/callback` when the Studio
+deploys** (`docs/DEPLOYMENT.md` step 6). `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are in `backend/.env` (gitignored; the owner pasted the
+secret there; it was never in chat). Code: `backend/src/services/googleAuth.js`, `User.googleAccount`, `authController.googleStart/googleCallback`,
+migration **034 (`users.google_sub`), applied to the live Supabase database**, `frontend/src/googleSignIn.js`, buttons on `SignIn.jsx`. Rules:
+new person gets their own organization (named from the form, else "<Name>'s team") or the invite's at its role; returning one matched by Google
+`sub`; an existing password account with the same e-mail is refused, **never merged**; only verified e-mails; no Google token stored. **Never
+tried end to end with a real Google account** (Google's account chooser was reached; the owner has to sign in). Tests then: backend 1105 (34
+skipped), Studio 102, deploy files 11.
+
+**Running locally at the end of the session:** backend :8020 (restarted with Google settings), phone server :8765, Studio dev :5173, admin :5174
+(`vite preview` of a fresh build), marketing dev :4000. **ngrok failed with ERR_NGROK_334: `open-buckskin-wolverine.ngrok-free.dev` is held by
+another machine** serving an older admin build, so Plivo calls through that address reach that machine, not this one. Do not test calls until
+that is sorted.
+
+**Docs still stale:** `CLAUDE.md` still says "No plan, no Studio" (now: every page can be read, every change refused with 402, calls blocked) and
+does not mention Google sign-in.
+
+Previous header (2026-12-07) follows.
+
+Last updated: 2026-12-07. **kahoai.in is LIVE, and the deployment files are committed and pushed (`ff98f26`).**
 
 **Live now, verified by fetching it, not by trusting a dashboard:** `https://kahoai.in` and `https://www.kahoai.in` serve the landing site
 (`marketing-site/`) from Cloudflare Pages, free, with Cloudflare's SSL and an http -> https redirect. Home, features, book-a-call, privacy and terms
@@ -2658,3 +2710,35 @@ case. `app.`, `admin.`, `voice.` and `api.` have no DNS records yet.
 `ciphera125` (or accept Direct Upload for the other two sites); remember that the live website does not rebuild from git; and all the pre-existing
 items, chiefly `SECRETS_KEY` stored safely, the keys pasted into chat rotated, Supabase network access closed, and Supabase-stored recordings never
 being deleted.
+
+## 2026-12-11: Aayushi's work merged, Google sign-in, and a backend host (AWS Mumbai chosen, not yet created)
+
+Owner asked to bring everything up, pull what Aayushi posted, add Google sign-up and sign-in to the Studio, push, and deploy the backend for free
+in India. The header above is the current state; this entry is what happened.
+
+**Aayushi's commit** `480566a` (Studio opens without a plan: read everything, change nothing, 402 with a plain "choose a plan" message; rate
+card moved to `/plans`, 0-minutes badge in the top bar) merged cleanly into `main` as `3297940`. All suites green after the merge. Not attacked by
+this session; her commit message reports its own attack pass.
+
+**Google sign-in.** Google Cloud set up in the owner's Chrome (the project the owner first linked was ProdPilot's, with its own consent screen,
+so a separate project was used). Built test-first: 22 backend tests red (22 of 22) before the code, then green; five mutations (no state check,
+no nonce check, no verified-email check, no audience check, merge allowed) each caught. The route sweep test flagged the two new public routes,
+which were added to its allow-list on purpose. Decisions logged in `CLEANROOM.md` (claims checked but not the ID token's signature, per OIDC Core
+3.1.3.7(6); match by `sub`, never merge; state and nonce in an AES-GCM-sealed SameSite=Lax cookie). Pushed as `4c5b723` on the owner's request.
+
+**Attacks run on the local server:** forged and replayed callbacks, a callback in a browser that never started (login CSRF), tampered and
+oversized cookies, wrong aud/iss/exp/nonce, unverified e-mail, over-long organization or invite, list-shaped and repeated parameters (Express reads
+`invite[]` as a different key, so it is ignored), foreign Host (403), POST to the start route (401), flood (429 after 16 in a minute, shared with
+password sign-in). **Findings, reported, not fixed:** Google sign-in shares the 20/min per-address auth limit with password sign-in; a returning
+Google user's invite code is silently ignored; Settings still offers "Change password" to Google accounts, which always fails; a changed Google
+e-mail is not followed; the live log cannot prove the server's own masking of `code=`/`state=` because the log pipe also masks them (a unit test
+covers `maskUrl`). **Scope for improvement:** join a team with a code as a returning Google user, hide password change for Google accounts, "link
+Google" after proving the password, a separate Google rate limit.
+
+**Hosting.** Oracle sign-up blocked (see header). Free India options compared for the owner: this Mac + Cloudflare Tunnel (₹0), Azure for
+Students, Oracle retry, AWS Free plan. The owner then set up AWS in another session (account, $100 credit, Activate application) and pasted that
+session's summary here; this session confirmed the credit in Billing, Credits and priced Mumbai servers. Owner: "update the handoff, we'll do
+other things later". Nothing was created in AWS, Cloudflare or Plivo.
+
+**Not done:** a real Google sign-in; GitHub CI on `4c5b723`; `CLAUDE.md` refresh; the ngrok conflict; everything still open from 2026-12-07
+(keys pasted in chat rotated, Supabase network access, Supabase-stored recordings never deleted, `SECRETS_KEY` stored safely).
