@@ -142,9 +142,9 @@ export async function updatePlan(id, changes, { adminEmail } = {}) {
 
 const LOCK_REASON = { pending: "subscription_pending", expired: "subscription_expired", suspended: "subscription_suspended", cancelled: "subscription_required" };
 const LOCK_TEXT = {
-  subscription_required: "Choose a plan to start using Kaho AI Studio.",
-  subscription_pending: "Your plan is waiting for Kaho to confirm payment. The Studio opens as soon as it is confirmed.",
-  subscription_expired: "Your plan has ended. Ask Kaho to renew it, and the Studio opens again.",
+  subscription_required: "You have 0 minutes. Choose a plan to build agents, make changes and place calls.",
+  subscription_pending: "Your plan is waiting for Kaho to confirm payment. You can make changes and place calls as soon as it is confirmed.",
+  subscription_expired: "Your plan has ended. Ask Kaho to renew it to make changes and place calls again.",
   subscription_suspended: "Your plan is suspended. Contact Kaho to have it switched back on.",
 };
 export const lockMessage = (reason) => LOCK_TEXT[reason] ?? LOCK_TEXT.subscription_required;

@@ -12,7 +12,7 @@ import { NAV } from "../nav.js";
 import Tour from "./Tour.jsx";
 import { ago, Avatar, ErrorBoundary, Icon, initials, Modal, PasswordInput, useToast } from "../ui.jsx";
 import { startPolling } from "../poll.js";
-import { minutesText } from "../billing.js";
+import { minutesBadge } from "../billing.js";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -191,13 +191,16 @@ export function OrgSwitcher() {
   );
 }
 
-/** The minutes this organization has left, always in view, to the left of the theme switch. Click for Billing. */
+/** The minutes this organization has left, always in view, to the left of the theme switch. With no open plan it
+ * shows 0 minutes and a way to choose one; otherwise it leads to Billing. */
 function MinutesBadge() {
   const navigate = useNavigate();
-  const { refresh } = useAuth();
+  const { me, refresh } = useAuth();
   const [s, setS] = useState(null);
-  // If the plan has been closed since this page loaded (suspended, ended), say so to the app at once: it shows the plan screen.
-  const load = useCallback(() => get("/api/billing/summary").then((x) => { setS(x); if (x.locked) refresh(); }).catch(() => {}), [refresh]);
+  const wasLocked = Boolean(me?.billing?.locked);
+  // When the plan opens or closes since this page loaded, tell the app, so everything that depends on it updates.
+  const load = useCallback(() => get("/api/billing/summary")
+    .then((x) => { setS(x); if (Boolean(x.locked) !== wasLocked) refresh(); }).catch(() => {}), [refresh, wasLocked]);
   useEffect(() => { load(); return startPolling(load, 60000); }, [load]);
   // A top-up confirmation or a call's end changes the balance: look again when the bell hears of billing news.
   useEffect(() => {
@@ -205,19 +208,15 @@ function MinutesBadge() {
     window.addEventListener("kaho:billing-changed", again);
     return () => window.removeEventListener("kaho:billing-changed", again);
   }, [load]);
-  if (!s?.enforced || s.locked) return null;
-  const text = s.unmetered ? "No limit" : minutesText(s.minutes_left);
-  const title = s.unmetered ? "Your plan has no minute limit"
-    : s.level === "empty" ? "No minutes left. Click to top up." : s.level === "low" ? "Running low. Click to top up." : "Minutes left on your plan. Click for billing.";
-  const badge = (
-    <button type="button" className={`minutes-badge ${s.unmetered ? "ok" : s.level}`} title={title} aria-label={`${text} left. ${title}`} onClick={() => navigate("/settings?tab=billing")}>
-      <Icon name="clock" /><span className="mb-num">{text}</span><span className="mb-word"> left</span>
-    </button>
-  );
+  const b = minutesBadge(s);
+  if (!b) return null;
   return (
     <>
-      {s.plan_name && <button type="button" className={`plan-badge plan-${String(s.plan_id ?? "").replace(/[^a-z0-9]/g, "")}`} title={`You are on the ${s.plan_name} plan. Click for details.`} aria-label={`${s.plan_name} plan`} onClick={() => navigate("/settings?tab=billing")}><Icon name="star" />{s.plan_name}</button>}
-      {badge}
+      {!s.locked && s.plan_name && <button type="button" className={`plan-badge plan-${String(s.plan_id ?? "").replace(/[^a-z0-9]/g, "")}`} title={`You are on the ${s.plan_name} plan. Click for details.`} aria-label={`${s.plan_name} plan`} onClick={() => navigate("/settings?tab=billing")}><Icon name="star" />{s.plan_name}</button>}
+      <button type="button" className={`minutes-badge ${b.level}`} title={b.title} aria-label={`${b.text} left. ${b.title}`} onClick={() => navigate(b.target)}>
+        <Icon name="clock" /><span className="mb-num">{b.text}</span><span className="mb-word"> left</span>
+      </button>
+      {b.action && <button type="button" className="primary small-btn" title={b.title} onClick={() => navigate(b.target)}>{b.action}</button>}
     </>
   );
 }

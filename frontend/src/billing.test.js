@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lockCopy, logsText, minutesText, perMinute, planFacts, rupees, topupQuote } from "./billing.js";
+import { lockCopy, logsText, minutesBadge, minutesText, perMinute, planFacts, rupees, topupQuote } from "./billing.js";
 
 test("rupees writes paise as the rate card does, grouped the Indian way", () => {
   assert.equal(rupees(549900), "₹5,499");
@@ -67,4 +67,34 @@ test("lockCopy has plain words for each reason a plan is not open", () => {
   }
   assert.match(lockCopy("subscription_pending").text, /confirm/i);
   assert.equal(lockCopy("nonsense").title, lockCopy("subscription_required").title);
+});
+
+test("minutesBadge: with no plan the Studio still opens and shows 0 minutes, and the badge leads to the plans", () => {
+  const b = minutesBadge({ enforced: true, locked: true, reason: "subscription_required", minutes_left: 0, level: "empty" });
+  assert.equal(b.text, "0 min");
+  assert.equal(b.level, "empty");
+  assert.equal(b.target, "/plans");
+  assert.equal(b.action, "Choose a plan");
+  assert.match(b.title, /plan/i);
+});
+
+test("minutesBadge: a plan waiting for payment says so and still shows 0 minutes", () => {
+  const b = minutesBadge({ enforced: true, locked: true, reason: "subscription_pending", minutes_left: 0, plan_name: "Start" });
+  assert.equal(b.text, "0 min");
+  assert.equal(b.target, "/plans");
+  assert.equal(b.action, "Waiting for payment");
+  assert.match(b.title, /payment/i);
+});
+
+test("minutesBadge: an active plan shows its minutes and leads to billing", () => {
+  const b = minutesBadge({ enforced: true, locked: false, minutes_left: 2000, level: "ok" });
+  assert.equal(b.text, "2,000 min");
+  assert.equal(b.target, "/settings?tab=billing");
+  assert.equal(b.action, null);
+  assert.equal(minutesBadge({ enforced: true, locked: false, unmetered: true, minutes_left: null }).text, "No limit");
+});
+
+test("minutesBadge: nothing to show when billing is off or not loaded", () => {
+  assert.equal(minutesBadge(null), null);
+  assert.equal(minutesBadge({ enforced: false }), null);
 });

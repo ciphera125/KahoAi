@@ -106,7 +106,8 @@ describe("plans and per-minute terms", () => {
   it("puts an organization on a plan: the Studio opens, the minutes arrive, the team is told, the admin is on record", async () => {
     const admin = await signedInAdmin();
     const a = await team("Alpha");
-    expect((await a.get("/api/agents")).status).toBe(402);
+    expect((await a.get("/api/agents")).status).toBe(200); // no plan: the Studio opens to look around
+    expect((await a.post("/api/agents").send({ name: "x", prompt: "y" })).status).toBe(402); // but changes nothing
     const r = await admin.post(`/orgs/${orgOf(a)}/plan`).send({ plan_id: "growth" });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ plan_id: "growth", status: "active", balance_minutes: 2000 });
@@ -160,7 +161,7 @@ describe("plans and per-minute terms", () => {
     const a = await team("Alpha");
     await admin.post(`/orgs/${orgOf(a)}/plan`).send({ plan_id: "start" });
     expect((await admin.post(`/orgs/${orgOf(a)}/status`).send({ status: "suspended" })).body.status).toBe("suspended");
-    expect((await a.get("/api/agents")).body.code).toBe("subscription_suspended");
+    expect((await a.post("/api/agents").send({ name: "x", prompt: "y" })).body.code).toBe("subscription_suspended");
     expect((await admin.post(`/orgs/${orgOf(a)}/status`).send({ status: "active" })).body.status).toBe("active");
     expect((await a.get("/api/agents")).status).toBe(200);
     expect((await admin.post(`/orgs/${orgOf(a)}/status`).send({ status: "bogus" })).status).toBe(400);

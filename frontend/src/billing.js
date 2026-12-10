@@ -52,12 +52,33 @@ export function topupQuote(minutes, extraPaise) {
 }
 
 const COPY = {
-  subscription_required: { title: "Choose your plan", text: "Pick the plan that fits your calling. The Studio opens as soon as it is active." },
-  subscription_pending: { title: "Waiting for payment to be confirmed", text: "You have chosen a plan. It starts as soon as Kaho confirms your payment." },
+  subscription_required: { title: "Choose your plan", text: "You have 0 minutes. Pick the plan that fits your calling; minutes are added once payment is confirmed." },
+  subscription_pending: { title: "Waiting for payment to be confirmed", text: "You have chosen a plan. Its minutes are added as soon as Kaho confirms your payment." },
   subscription_expired: { title: "Your plan has ended", text: "Ask Kaho to renew it, and everything opens again exactly as you left it." },
   subscription_suspended: { title: "Your plan is suspended", text: "Contact Kaho to have it switched back on. Nothing has been deleted." },
 };
 export const lockCopy = (reason) => COPY[reason] ?? COPY.subscription_required;
+
+/**
+ * What the minutes badge in the top bar says, from /api/billing/summary. With no open plan the Studio still opens to
+ * look around (owner, 2026-12-10): the badge shows 0 minutes and leads to the plans, where minutes are bought.
+ */
+export function minutesBadge(s) {
+  if (!s?.enforced) return null;
+  if (s.locked) {
+    const pending = s.reason === "subscription_pending";
+    return {
+      text: minutesText(0), level: "empty", target: "/plans",
+      action: pending ? "Waiting for payment" : "Choose a plan",
+      title: pending ? "Your plan starts when Kaho confirms payment. Until then you can look around." : "You have 0 minutes. Choose a plan to build agents and place calls.",
+    };
+  }
+  if (s.unmetered) return { text: "No limit", level: "ok", target: "/settings?tab=billing", action: null, title: "Your plan has no minute limit" };
+  return {
+    text: minutesText(s.minutes_left), level: s.level, target: "/settings?tab=billing", action: null,
+    title: s.level === "empty" ? "No minutes left. Click to top up." : s.level === "low" ? "Running low. Click to top up." : "Minutes left on your plan. Click for billing.",
+  };
+}
 
 export const STATUS_WORDS = { pending: "Waiting for payment", active: "Active", expired: "Ended", suspended: "Suspended", cancelled: "Cancelled" };
 export const TOPUP_WORDS = { pending: "Waiting for Kaho", paid: "Added", rejected: "Not confirmed", cancelled: "Withdrawn" };
