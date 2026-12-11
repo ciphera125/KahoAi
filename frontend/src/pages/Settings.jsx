@@ -8,10 +8,10 @@ import { del, get, patch, post, put } from "../api.js";
 import { serverView } from "../paginate.js";
 import { can, useMe } from "../auth.jsx";
 import { Info, Icon, Pager, Spinner, useConfirm, useToast, SaveButton, usePaged } from "../ui.jsx";
+import { SETTINGS_TABS } from "../nav.js";
 import { changed } from "../dirty.js";
 
-const TABS = [["organization", "Organization"], ["people", "People"], ["billing", "Billing"], ["calls", "Call rules"], ["roles", "Roles and access"],
-  ["meetings", "Meetings (Calendly)"], ["usage", "Usage"], ["system", "Is everything working?"], ["audit", "Audit log"]];
+const TABS = SETTINGS_TABS;
 
 export default function Settings() {
   const me = useMe();
@@ -367,7 +367,7 @@ function Records() {
         : "Backups are not switched on for your organization yet. Ask Kaho support to switch them on."}</p>
       {s.configured && <div className="archive-folders">{s.folders.map((f) => <span key={f} className="badge">{FOLDER_WORDS[f] ?? f.replace(/[-_]/g, " ")}</span>)}</div>}
       {s.configured && <p className="hint">{s.last_run ? `Last backed up ${new Date(s.last_run).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} (${s.last_filed} files).` : "Not backed up yet since the system last started."}
-        {s.last_error && <b style={{ color: "var(--bad, #a31919)" }}> The last backup did not finish; it is tried again automatically.</b>}</p>}
+        {s.last_error && <b style={{ color: "var(--bad)" }}> The last backup did not finish; it is tried again automatically.</b>}</p>}
       {s.configured && <div className="actions"><button className="ghost" disabled={busy} onClick={run}>{busy ? "Backing up…" : "Back up now"}</button>
         <Info text="Saves a fresh copy of everything right away, instead of waiting a few minutes. Nothing in the Studio changes." /></div>}
     </div>

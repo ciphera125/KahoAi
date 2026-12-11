@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { get, post } from "../api.js";
 import { countsKey, slotsText } from "../bulk.js";
 import { parseCallList } from "../csv.js";
-import { Info, Icon, Modal, OutcomePill, plural, Spinner, useConfirm, usePaged, useToast, whenShort } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, OutcomePill, plural, Spinner, useConfirm, usePaged, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 
 const STATUS_LABEL = { running: "Running", paused: "Paused", done: "Finished", cancelled: "Cancelled" };
@@ -41,10 +41,9 @@ function RunList() {
         <div className="row head bulk-cols"><span>Name</span><span>Agent</span><span>Progress</span><span>Status</span><span>Started</span></div>
         {!runs && <Spinner />}
         {runs?.length === 0 && (
-          <div className="empty">
-            <p>No bulk calls yet.</p>
-            <button className="primary" onClick={() => setCreating(true)}><Icon name="upload" />Upload a list</button>
-          </div>
+          <EmptyState icon="bulk" title="No bulk calls yet" action={<button className="primary" onClick={() => setCreating(true)}><Icon name="upload" />Upload a list</button>}>
+            Upload a spreadsheet of numbers and an agent calls each one, a few at a time.
+          </EmptyState>
         )}
         {shownRuns.map((r) => (
           <button type="button" key={r.id} className="row bulk-cols row-link" onClick={() => navigate(`/bulk/${r.id}`)}>

@@ -25,3 +25,16 @@ export function messages(events) {
   }
   return out;
 }
+
+const WHO = { agent: "Agent", caller: "Caller" };
+
+/** Speaker labels: the first line of each stretch by one speaker carries who it is; lines without a speaker break nothing. */
+export function speakers(list) {
+  let last = null;
+  return list.map((m) => {
+    if (!WHO[m.role]) return m;
+    const label = m.role === last ? undefined : WHO[m.role];
+    last = m.role;
+    return label ? { ...m, label } : m;
+  });
+}

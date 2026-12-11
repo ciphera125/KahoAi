@@ -7,7 +7,7 @@ import { useTags } from "../tags.jsx";
 import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import CallContact from "../components/CallContact.jsx";
-import { Info, Icon, initials, Menu, Modal, OutcomePill, Pager, plural, Spinner, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, initials, Menu, Modal, OutcomePill, Pager, plural, SkeletonRows, useConfirm, useToast } from "../ui.jsx";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -92,19 +92,20 @@ export default function Contacts() {
         </div>
       </header>
 
-      <div className="notice-bar" style={{ marginBottom: "var(--s4)", padding: "var(--s3) var(--s4)", background: "var(--warn-soft)", borderRadius: "var(--r-lg)", fontSize: 13 }}>
-        Outbound calls require the person's consent under India's TRAI/DND rules. Mark contacts as Consented before calling them.
+      <div className="notice warn" role="note">
+        <Icon name="shield" />
+        <span>Outbound calls require the person's consent under India's TRAI/DND rules. Mark contacts as Consented before calling them.</span>
       </div>
 
       <div className="card list">
-        <div className="tabs-bar" style={{ display: "flex", gap: 0, borderBottom: "1px solid var(--border)", marginBottom: "var(--s3)" }}>
+        <div className="tabs-bar" role="tablist" aria-label="Which contacts">
           {TABS.map((t) => (
-            <button key={t.key} type="button" className={`tab-btn${tab === t.key ? " active" : ""}`} onClick={() => switchTab(t.key)}>{t.label}</button>
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab-btn${tab === t.key ? " active" : ""}`} onClick={() => switchTab(t.key)}>{t.label}</button>
           ))}
         </div>
 
         <div className="list-bar">
-          <span className="muted">{data ? plural(data.total, "contact") : ""}</span>
+          <span className="list-count">{data ? plural(data.total, "contact") : ""}</span>
           {selected.size > 0 && (
             <span className="list-actions" style={{ display: "flex", gap: 8, marginLeft: 12 }}>
               <button className="ghost small-btn" onClick={() => bulkAction("consent-given")}>Mark consented</button>
@@ -113,15 +114,27 @@ export default function Contacts() {
             </span>
           )}
           <span className="grow" />
-          <input type="search" placeholder="Search name, number or tag" onChange={onSearch} />
+          <div className="call-search compact"><Icon name="search" /><input type="search" placeholder="Search name, number or tag" aria-label="Search contacts" onChange={onSearch} /></div>
         </div>
 
         <div className="row head" style={{ gridTemplateColumns: COLS }}>
           <span><input type="checkbox" checked={data?.contacts.length > 0 && selected.size === data?.contacts.length} onChange={toggleAll} aria-label="Select all" /></span>
           <span>Name</span><span>Number</span><span>Tags</span><span>Consent</span><span>Last call</span><span>Call</span><span />
         </div>
-        {!data && <Spinner />}
-        {data?.contacts.length === 0 && <div className="empty">{q ? "No contacts match that search." : 'No contacts yet. Add one with “New contact”.'}</div>}
+        {!data && <SkeletonRows rows={6} />}
+        {data?.contacts.length === 0 && (q ? (
+          <EmptyState kind="search" title="No contacts match that search">Try part of a name, a number, or a tag.</EmptyState>
+        ) : tab !== "all" ? (
+          <EmptyState icon="person" title={tab === "given" ? "No one is marked Consented yet" : "No one is on Do not call"}>
+            {tab === "given" ? "Mark a contact Consented from its menu once they have agreed to be called." : "Contacts you mark Do not call, or who refused, are listed here."}
+          </EmptyState>
+        ) : (
+          <EmptyState icon="contacts" title="Build your contact list"
+            action={can(me, "contacts.edit") ? <button className="primary" onClick={() => setEditing({})}><Icon name="plus" />Add contact</button> : null}
+            secondary={can(me, "calls.bulk") ? <Link className="btn ghost" to="/bulk"><Icon name="upload" />Bulk call from a file</Link> : null}>
+            Add contacts to start conversations with your voice agents.
+          </EmptyState>
+        ))}
         {data?.contacts.map((c) => {
           const first = c.numbers[0];
           const lc = c.last_call;
@@ -134,7 +147,7 @@ export default function Contacts() {
               </div>
               <div className="num ellip">{first ? first.number : <span className="muted">No number</span>}{c.numbers.length > 1 && <span className="muted">  +{c.numbers.length - 1}</span>}</div>
               <div className="tags">{(c.tags || []).map((id) => { const t = tagById(id); return t ? <span key={id} className="tag" style={{ "--tc": `var(--t-${t.color})` }}>{t.name}</span> : null; })}</div>
-              <span><span className={`badge ${consentBadge}`}>{c.consent || "pending"}</span></span>
+              <span><span className={`pill ${consentBadge || "muted"}`}>{CONSENT_WORD[c.consent] ?? "Pending"}</span></span>
               <div style={{ minWidth: 0 }}>{lc ? <div className="last-call"><OutcomePill status={lc.status} /><span className="muted">{dayWord(lc.started_at)}</span></div> : <span className="muted">Not called yet</span>}</div>
               <div>
                 {can(me, "calls.place") && (
@@ -164,6 +177,8 @@ export default function Contacts() {
     </section>
   );
 }
+
+const CONSENT_WORD = { given: "Consented", refused: "Refused", pending: "Pending" };
 
 const TAG_COLOURS = ["marigold", "plum", "orchid", "teal", "silver", "rose"];
 

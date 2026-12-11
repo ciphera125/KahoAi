@@ -31,3 +31,9 @@ test("other events pass through in place", () => {
   const out = messages([live("agent", "Hi"), { event: "tool", name: "end_call" }, live("agent", "bye")]);
   assert.deepEqual(out.map((m) => (m.event === "tool" ? "tool" : m.text)), ["Hi", "tool", "bye"]);
 });
+
+test("speakers: a label starts each stretch by one speaker, and says who it is", async () => {
+  const { speakers } = await import("./transcript.js");
+  const out = speakers([{ role: "agent", text: "a" }, { role: "agent", text: "b" }, { event: "call_end" }, { role: "caller", text: "c" }, { role: "agent", text: "d" }]);
+  assert.deepEqual(out.map((m) => m.label ?? null), ["Agent", null, null, "Caller", "Agent"]);
+});

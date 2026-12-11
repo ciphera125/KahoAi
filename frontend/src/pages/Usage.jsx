@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { get } from "../api.js";
-import { Spinner, useToast, usePaged } from "../ui.jsx";
+import { EmptyState, Spinner, useToast, usePaged } from "../ui.jsx";
 
 const RANGES = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]];
 const n = (v) => Number(v ?? 0).toLocaleString("en-IN");
@@ -30,7 +30,7 @@ export default function Usage() {
               ["Average call", `${d.total.calls ? Math.round(d.total.seconds / d.total.calls) : 0}s`]].map(([k, v]) => (
               <div className="kpi" key={k}><span className="k">{k}</span><span className="v">{v}</span></div>))}
           </div>
-          {d.total.calls === 0 ? <div className="card"><p className="hint">No calls with talk time in this period.</p></div> : (
+          {d.total.calls === 0 ? <div className="card"><EmptyState compact icon="clock" title="No talk time in this period">Minutes appear here once calls are answered.</EmptyState></div> : (
             <>
               <div className="card">
                 <div className="card-head"><span className="card-title">Minutes per day</span></div>

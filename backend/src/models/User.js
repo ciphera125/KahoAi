@@ -11,7 +11,7 @@
 // themselves; a slower per-email ceiling catches guessing spread over many
 // addresses. A browser that has signed in before carries a device cookie and
 // has its own count (OWASP "device cookies"). Counts live in PostgreSQL.
-import { AVATARS } from "./avatars.js";
+import { validAvatar } from "./avatars.js";
 import { ASSIGNABLE, can, permissionsOf } from "./permissions.js";
 import { summarize } from "./Billing.js";
 import * as Invite from "./Invite.js";
@@ -400,9 +400,9 @@ export async function joinOrganization(userId, invite) {
   });
 }
 
-/** Choose (or clear) the icon shown for this person. Only one of AVATARS, or null. */
+/** Choose (or clear) the icon shown for this person: one of AVATARS, one emoji, a small picture, or null (validAvatar). */
 export async function setAvatar(userId, avatar) {
-  if (avatar !== null && !AVATARS.includes(avatar)) throw new ValidationError("pick one of the icons offered");
+  if (!validAvatar(avatar)) throw new ValidationError("choose an icon, one emoji, or a PNG, JPEG or WebP picture under 16 KB");
   await asSystem((db) => db.query("UPDATE users SET avatar = $2 WHERE id = $1", [userId, avatar]));
   return avatar;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { get } from "../api.js";
-import { Info, Spinner, usePaged, useToast, whenShort } from "../ui.jsx";
+import { EmptyState, Info, Spinner, usePaged, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 
 export default function Live() {
@@ -16,7 +16,7 @@ export default function Live() {
         <div><h1>Live<Info text="Calls happening right now. Open one to read the conversation as it is spoken." /></h1><div className="sub">Calls currently in progress. Refreshes every 5 seconds.</div></div>
       </header>
       {calls.length === 0 ? (
-        <div className="card"><div className="empty">No active calls right now.</div></div>
+        <div className="card"><EmptyState icon="live" title="No calls in progress">Calls appear here the moment they ring, and you can follow each one as it is spoken.</EmptyState></div>
       ) : (
         <div className="card list">
           <div className="row head" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 80px minmax(0,1fr) 120px" }}>

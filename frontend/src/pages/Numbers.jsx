@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { del, get, patch, post } from "../api.js";
 import { isAdmin, useMe } from "../auth.jsx";
-import { Info, DropdownButton, Menu, Modal, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
+import { EmptyState, Info, DropdownButton, Menu, Modal, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
 
 const STATUS = { active: ["Active", "active"], incomplete: ["Needs credentials", "warn"], not_connected: ["Not connected yet", "muted"] };
 
@@ -33,7 +33,7 @@ export default function Numbers() {
       </header>
       <div className="card list">
         <div className="row head" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr) 150px 56px" }}><span>Number</span><span>Answers with</span><span>Status</span><span /></div>
-        {numbers.length === 0 && <div className="empty">No numbers yet.</div>}
+        {numbers.length === 0 && <EmptyState kind="setup" icon="numbers" title="No phone numbers yet">Add a number to place calls from it and to have an agent answer it.</EmptyState>}
         {shown.map((n) => {
           const [label, cls] = STATUS[n.status];
           return (

@@ -5,6 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion } from "motion/react";
 import { pageNumbers, paginate, SIZES } from "./paginate.js";
+import { avatarKind } from "./avatar.js";
 
 /* ---------- icons (same set as the original Studio) ---------- */
 const PATHS = {
@@ -29,13 +30,20 @@ const PATHS = {
   tool: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.7 6.7a2.1 2.1 0 0 1-3-3l6.7-6.7a6 6 0 0 1 7.9-7.9z",
   tag: "M20.6 9.8l-8.4-8.4a2 2 0 0 0-1.4-.6H4a2 2 0 0 0-2 2v6.8a2 2 0 0 0 .6 1.4l8.4 8.4a2 2 0 0 0 2.8 0l6.8-6.8a2 2 0 0 0 0-2.8zM7 7h.01",
   warn: "M10.3 2.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
-  settings: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4l2 2",
+  settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
   spark: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
   mic: "M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM19 11a7 7 0 0 1-14 0M12 18v4", play: "M6 4l14 8-14 8z", search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
   moon: "M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z",
   star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   wallet: "M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14h.01",
+  wave: "M3 10v4M7 7v10M11 4v16M15 8v8M19 6v12M23 11v2",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z",
+  person: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z",
+  chart: "M3 3v18h18M8 17v-5M13 17V8M18 17v-9",
 };
 export const Icon = ({ name, ...rest }) => (
   <svg className="i" viewBox="0 0 24 24" aria-hidden="true" {...rest}>
@@ -207,11 +215,45 @@ export function useConfirm() {
 }
 
 /* ---------- misc ---------- */
-export const Spinner = () => <div className="center"><div className="spinner" /></div>;
-/** A person's picture: the icon they chose, or their initials until they do. */
-export const Avatar = ({ name, avatar, className = "" }) => (
-  <div className={`avatar${avatar ? " has-icon" : ""} ${className}`.trim()} title={name}>{avatar || initials(name)}</div>
+export const Spinner = () => <div className="center" role="status" aria-label="Loading"><div className="spinner" /></div>;
+
+/** Grey lines where a list is about to be, so the page keeps its shape while it loads. */
+export const SkeletonRows = ({ rows = 4 }) => (
+  <div className="skeleton-rows" role="status" aria-label="Loading">
+    {Array.from({ length: rows }, (_, i) => <div key={i} className="sk-row"><i className="sk sk-a" /><i className="sk sk-b" /><i className="sk sk-c" /></div>)}
+  </div>
 );
+
+const EMPTY_ICON = { search: "search", error: "warn" };
+/** What a page shows when it has nothing to list. kind says why: "empty" (nothing yet), "search" (nothing matches),
+ * "error" (it could not load) or "setup" (something has to be set up first). One icon, a heading, one sentence, an action. */
+export function EmptyState({ icon = "inbox", title, children, action, secondary, kind = "empty", compact = false }) {
+  return (
+    <div className={`empty-state ${kind}${compact ? " compact" : ""}`} role={kind === "error" ? "alert" : undefined}>
+      <span className="es-icon"><Icon name={EMPTY_ICON[kind] ?? icon} /></span>
+      <div className="es-title">{title}</div>
+      {children && <p className="es-text">{children}</p>}
+      {(action || secondary) && <div className="es-actions">{action}{secondary}</div>}
+    </div>
+  );
+}
+
+// A still waveform: the bars are fixed, so it never suggests that audio is playing.
+const WAVE = [6, 10, 16, 9, 22, 30, 18, 26, 38, 24, 32, 20, 28, 14, 22, 34, 26, 16, 24, 12, 18, 9, 14, 6];
+export const Waveform = ({ className = "" }) => (
+  <svg className={`waveform ${className}`.trim()} viewBox={`0 0 ${WAVE.length * 8} 40`} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+    {WAVE.map((h, i) => <rect key={i} x={i * 8 + 2} y={(40 - h) / 2} width="3" height={h} rx="1.5" />)}
+  </svg>
+);
+/** A person's picture: the icon they chose, or their initials until they do. */
+export const Avatar = ({ name, avatar, className = "" }) => {
+  const kind = avatarKind(avatar);
+  return (
+    <div className={`avatar${kind === "icon" ? " has-icon" : kind === "picture" ? " has-picture" : ""} ${className}`.trim()} title={name}>
+      {kind === "picture" ? <img src={avatar} alt="" draggable="false" /> : kind === "icon" ? avatar : initials(name)}
+    </div>
+  );
+};
 export function PasswordInput(props) {
   const [show, setShow] = useState(false);
   return (
@@ -228,9 +270,10 @@ export function PasswordInput(props) {
  * more than one page. */
 export function Pager({ view, size, onPage, onSize }) {
   const { page, pages, total, from, to } = view;
+  if (total === 0) return null; // the list's own empty state already says there is nothing
   return (
     <nav className="pager" aria-label="Pages">
-      <span className="muted">{total === 0 ? "Nothing to show" : `Showing ${from} to ${to} of ${total}`}</span>
+      <span className="muted">{`Showing ${from} to ${to} of ${total}`}</span>
       {pages > 1 && (
         <div className="pager-buttons">
           <button type="button" className="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>

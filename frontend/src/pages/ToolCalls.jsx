@@ -6,7 +6,7 @@ import { get } from "../api.js";
 import CallDetail from "../components/CallDetail.jsx";
 import { serverView } from "../paginate.js";
 import { pillClass, RESULT_FILTERS, toolCallsUrl } from "../toolCalls.js";
-import { Icon, Info, Pager, Spinner, useToast, whenShort } from "../ui.jsx";
+import { EmptyState, Icon, Info, Pager, Spinner, useToast, whenShort } from "../ui.jsx";
 
 const TILE_HELP = {
   "Tool calls": "How many times agents pressed a tool, across everything that matches your filters. Press a tile to show only those.",
@@ -96,8 +96,9 @@ export default function ToolCalls() {
       </div>
 
       {!data && <Spinner />}
-      {data?.calls.length === 0 && <div className="card"><p className="hint">
-        {filtered ? "No tool calls match these filters." : "Nothing here yet. This fills up as your agents use tools on calls."}</p></div>}
+      {data?.calls.length === 0 && <div className="card">{filtered
+        ? <EmptyState kind="search" title="No tool calls match these filters">Widen the dates or clear a filter.</EmptyState>
+        : <EmptyState icon="tool" title="No tool calls yet">This fills up as your agents use tools on calls: saving details, booking, transferring.</EmptyState>}</div>}
       {data?.calls.map((call) => <CallNode key={call.call_id} call={call} technical={technical} onOpen={() => open(call.call_id)} />)}
       {data && data.calls_total > 0 && (
         <Pager view={serverView({ page: data.page, total: data.calls_total, size: data.per_page })} size={data.per_page}

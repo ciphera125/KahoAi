@@ -48,13 +48,13 @@ export default function OrgDetail() {
           text: "The Studio opens again for everyone in this organization. If its month has ended it stays ended until you renew it." })}>Switch on</button>}
       </Head>
 
-      <div className="kpis six">
-        <div className="kpi"><span className="k">Plan</span><span className="v">{sub?.plan_name ?? "None"}</span><StatusPill status={sub?.status} unmetered={sub?.unmetered} /></div>
-        <div className="kpi"><span className="k">Minutes left</span><span className="v">{!sub ? "-" : sub.unmetered ? "No limit" : minutesText(sub.balance_minutes)}</span></div>
-        <div className="kpi"><span className="k">Used, 30 days</span><span className="v">{minutesText(d.counts.minutes_30d)}</span><span className="muted">{d.counts.calls_30d} {d.counts.calls_30d === 1 ? "call" : "calls"}</span></div>
-        <div className="kpi"><span className="k">People</span><span className="v">{d.members.length}</span></div>
-        <div className="kpi"><span className="k">Agents · numbers</span><span className="v">{d.counts.agents} · {d.counts.numbers}</span></div>
-        <div className="kpi"><span className="k">Runs until</span><span className="v" style={{ fontSize: 18 }}>{sub?.unmetered ? "No end" : dateOf(sub?.period_end)}</span></div>
+      <div className="kpi-grid auto">
+        <div className="kpi-tile"><span className="k">Plan</span><span className="v">{sub?.plan_name ?? "None"}</span><StatusPill status={sub?.status} unmetered={sub?.unmetered} /></div>
+        <div className="kpi-tile"><span className="k">Minutes left</span><span className="v">{!sub ? "-" : sub.unmetered ? "No limit" : minutesText(sub.balance_minutes)}</span></div>
+        <div className="kpi-tile"><span className="k">Used, 30 days</span><span className="v">{minutesText(d.counts.minutes_30d)}</span><span className="muted">{d.counts.calls_30d} {d.counts.calls_30d === 1 ? "call" : "calls"}</span></div>
+        <div className="kpi-tile"><span className="k">People</span><span className="v">{d.members.length}</span></div>
+        <div className="kpi-tile"><span className="k">Agents · numbers</span><span className="v">{d.counts.agents} · {d.counts.numbers}</span></div>
+        <div className="kpi-tile"><span className="k">Runs until</span><span className="v" style={{ fontSize: 18 }}>{sub?.unmetered ? "No end" : dateOf(sub?.period_end)}</span></div>
       </div>
       {d.requests.some((r) => r.status === "open") && (
         <div className="banner warn"><Icon name="clock" /><span><b>{d.requests.filter((r) => r.status === "open").length} request{d.requests.filter((r) => r.status === "open").length === 1 ? "" : "s"} waiting.</b></span>

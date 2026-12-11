@@ -6,12 +6,11 @@ import "./admin.css";
 import { ToastProvider } from "../../frontend/src/ui.jsx";
 import { AdminProvider } from "./auth.jsx";
 import App from "./App.jsx";
+import { readTheme } from "../../frontend/src/theme.js";
 
-// Applied before the first paint, so there is no flash of the wrong theme (the same saved choice as the Studio's).
-try {
-  const saved = localStorage.getItem("kaho.theme");
-  if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
-} catch { /* private window */ }
+// The same saved choice as the Studio's: dark unless this browser chose light. The stylesheet is dark until this
+// runs, so a dark page never flashes; a light one shows dark for the moment before the script.
+try { document.documentElement.dataset.theme = readTheme(window.localStorage); } catch { document.documentElement.dataset.theme = "dark"; }
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

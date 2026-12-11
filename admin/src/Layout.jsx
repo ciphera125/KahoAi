@@ -6,25 +6,34 @@ import { startPolling } from "../../frontend/src/poll.js";
 import { whenShort } from "../../frontend/src/ui.jsx";
 import { LogoMark, Wordmark } from "../../frontend/src/logo.jsx";
 import { Avatar, ErrorBoundary, Icon } from "../../frontend/src/ui.jsx";
+import { readTheme, toggleTheme } from "../../frontend/src/theme.js";
 import { useAdmin } from "./auth.jsx";
 import { NAV } from "./nav.js";
+import { crumbs } from "../../frontend/src/nav.js";
 
-const THEME_KEY = "kaho.theme";
-const isDarkNow = () => {
-  const set = document.documentElement.dataset.theme;
-  if (set) return set === "dark";
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-};
+/** Where this page sits, read from the admin site's own menu: the same header as the Studio's. */
+function Crumbs() {
+  const { pathname, search } = useLocation();
+  const parts = crumbs(pathname, search, NAV);
+  if (!parts.length) return null;
+  return (
+    <nav className="crumbs" aria-label="You are here">
+      {parts.map((p, i) => (
+        <span key={i} className={i === parts.length - 1 ? "here" : undefined} aria-current={i === parts.length - 1 ? "page" : undefined}>
+          {i > 0 && <Icon name="chevron" />}{p}
+        </span>
+      ))}
+    </nav>
+  );
+}
 
+// The same theme rule as the Studio: dark unless this browser chose light.
+const storage = () => { try { return window.localStorage; } catch { return undefined; } };
 function ThemeToggle() {
-  const [dark, setDark] = useState(isDarkNow);
-  const toggle = () => {
-    const next = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* private window */ }
-    setDark(!dark);
-  };
-  return <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}><Icon name={dark ? "sun" : "moon"} /></button>;
+  const [theme, setTheme] = useState(() => readTheme(storage()));
+  const dark = theme === "dark";
+  const toggle = () => setTheme((t) => toggleTheme(t, document.documentElement, storage()));
+  return <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}><Icon name={dark ? "sun" : "moon"} /></button>;
 }
 
 /** Everything waiting for a decision: requests and top-ups. The number shows on the bell; click for the list. */
@@ -66,7 +75,7 @@ export default function Layout() {
       {drawer && <div className="rail-scrim" onClick={() => setDrawer(false)} />}
       <nav className={`rail${drawer ? " open" : ""}`} aria-label="Admin sections">
         <div className="logo">
-          <LogoMark size={36} />
+          <LogoMark size={30} />
           <div className="rail-text brand"><b><Wordmark /></b><span className="muted">Admin</span></div>
           <button type="button" className="icon-btn drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu"><Icon name="x" /></button>
         </div>
@@ -82,21 +91,24 @@ export default function Layout() {
             </div>
           ))}
         </div>
-        <div className="me" style={{ cursor: "default" }}>
+        <div className="me admin-me">
           <Avatar name={admin.name} />
           <div className="rail-text who"><b className="ellip me-name">{admin.name}</b><span className="muted">{admin.email}</span></div>
+          <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="out" /></button>
         </div>
-        <button type="button" className="ghost" onClick={signOut}><Icon name="out" />Sign out</button>
       </nav>
       <main className="wrap">
-        <div className="inner">
-          <div className="topbar">
-            <button type="button" className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" /></button>
-            <span className="topbar-brand"><LogoMark size={30} waves={false} /><Wordmark /></span>
-            <span className="grow" />
+        <header className="topbar">
+          <button type="button" className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" /></button>
+          <span className="topbar-brand"><LogoMark size={26} waves={false} /><Wordmark /></span>
+          <Crumbs />
+          <span className="grow" />
+          <div className="topbar-tools">
             <Notifications />
             <ThemeToggle />
           </div>
+        </header>
+        <div className="inner">
           <ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary>
         </div>
       </main>
