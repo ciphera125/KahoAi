@@ -8,7 +8,7 @@ import { Spinner, useToast, whenShort } from "../../../frontend/src/ui.jsx";
 import { Head, n, RequestCard } from "../parts.jsx";
 
 function Kpi({ label, value, sub }) {
-  return <div className="kpi"><span className="k">{label}</span><span className="v">{value}</span>{sub && <span className="muted">{sub}</span>}</div>;
+  return <div className="kpi-tile"><span className="k">{label}</span><span className="v">{value}</span>{sub && <span className="muted">{sub}</span>}</div>;
 }
 
 export default function Overview() {
@@ -28,7 +28,7 @@ export default function Overview() {
   return (
     <section>
       <Head title="Overview" sub="Every organization on the platform, and what needs a person at Kaho." />
-      <div className="kpis six">
+      <div className="kpi-grid auto">
         <Kpi label="Organizations" value={n(o.total)} sub={`${n(o.active)} on a plan`} />
         <Kpi label="Requests waiting" value={n(d.requests.open)} sub="plan changes and messages" />
         <Kpi label="Waiting for payment" value={n(o.pending)} sub="chose a plan, not yet confirmed" />

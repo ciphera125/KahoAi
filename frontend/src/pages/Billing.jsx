@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { get, post } from "../api.js";
 import { can, useMe } from "../auth.jsx";
-import { logsText, minutesText, perMinute, planFacts, rupees, STATUS_WORDS, TOPUP_WORDS, topupQuote } from "../billing.js";
+import { logsText, minutesText, perMinute, planFacts, rupees, STATUS_WORDS, TOPUP_WORDS, topupQuote, usageShare } from "../billing.js";
 import { serverView } from "../paginate.js";
 import { startPolling } from "../poll.js";
 const bellAgain = () => window.dispatchEvent(new Event("kaho:notifications-changed"));
@@ -72,6 +72,7 @@ export default function Billing() {
     approx_calls: o.terms.approx_calls ?? null, rate_paise: o.terms.rate_paise ?? null, rate_is_from: false, extra_paise: o.terms.extra_paise ?? null,
     simultaneous: o.terms.simultaneous ?? null, log_days: o.terms.log_days ?? null, support: o.terms.support, languages: o.terms.languages }) : [];
   const level = o.unmetered ? "ok" : o.level;
+  const usage = usageShare(o);
 
   return (
     <div className="stack">
@@ -81,6 +82,12 @@ export default function Billing() {
           <div className="big-number">{o.unmetered ? "No limit" : minutesText(o.minutes_left)}</div>
           {!o.unmetered && o.level === "empty" && <p className="hint bad-text">You have no minutes left. New calls are refused until you top up.</p>}
           {!o.unmetered && o.level === "low" && <p className="hint">Running low. Top up so calls do not stop.</p>}
+          {usage && (
+            <div className="usage-line">
+              <div className="meter" role="img" aria-label={`${minutesText(usage.used)} used of ${minutesText(usage.total)} this period`}><i style={{ width: `${usage.pct}%` }} /></div>
+              <span className="muted"><span className="num">{minutesText(usage.used)}</span> used of <span className="num">{minutesText(usage.total)}</span> this period</span>
+            </div>
+          )}
         </div>
         <dl className="settings-grid">
           <dt>Plan</dt><dd><span className={`plan-chip plan-${String(o.plan_id ?? "").replace(/[^a-z0-9]/g, "")}`}><Icon name="star" />{o.plan_name}</span> <span className={`pill ${PILL[o.status] ?? "muted"}`}>{STATUS_WORDS[o.status] ?? o.status}</span></dd>

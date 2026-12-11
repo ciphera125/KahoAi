@@ -5,7 +5,7 @@ import { can, useMe } from "../auth.jsx";
 import { dayWord } from "../time.js";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
 import { serverView } from "../paginate.js";
-import { Info, Icon, Modal, Pager, Spinner, usePaged, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useConfirm, useToast } from "../ui.jsx";
 
 const TYPES = [["text", "Words"], ["number", "A number"], ["yes_no", "Yes or no"]];
 const METHODS = [["POST", "Send information (POST)"], ["GET", "Just ask (GET)"], ["PUT", "Replace (PUT)"], ["PATCH", "Update (PATCH)"]];
@@ -78,8 +78,8 @@ export default function CustomTools() {
       </div>
 
       {!tools && <Spinner />}
-      {tools?.length === 0 && <div className="card"><p className="hint">
-        No tools yet. Press “New tool” and describe what the agent should be able to ask.</p></div>}
+      {tools?.length === 0 && <div className="card"><EmptyState icon="plug" title="No tools of your own yet">
+        Press “New tool” and describe what the agent should be able to ask your systems, like an order's status.</EmptyState></div>}
 
       {tools?.length > 0 && (
         <div className="card list">

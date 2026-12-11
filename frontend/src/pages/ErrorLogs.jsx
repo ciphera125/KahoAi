@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { get, post } from "../api.js";
 import { can, useMe } from "../auth.jsx";
-import { Info, Icon, Spinner, usePaged, useToast, whenShort } from "../ui.jsx";
+import { EmptyState, Info, Icon, Spinner, usePaged, useToast, whenShort } from "../ui.jsx";
 
 const BADGE = { error: "bad", warn: "warn" };
 const COLS = "32px 70px minmax(0,0.8fr) minmax(0,2fr) 90px 120px 130px";
@@ -59,7 +59,9 @@ export default function ErrorLogs() {
             <span>{canAck && <input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select all on this page" />}</span>
             <span>Level</span><span>Source</span><span>What happened</span><span>Call</span><span>When</span><span>{tab === "open" ? "Action" : "Acknowledged by"}</span>
           </div>
-          {data.length === 0 && <div className="empty">{tab === "open" ? "Nothing needs your attention. New problems from the phone system show up here." : "Nothing acknowledged yet."}</div>}
+          {data.length === 0 && (tab === "open"
+            ? <EmptyState icon="check" title="Nothing needs your attention">New problems from the phone system show up here.</EmptyState>
+            : <EmptyState icon="inbox" title="Nothing acknowledged yet">Problems you mark as seen are kept here.</EmptyState>)}
           {shown.map((e) => (
             <div key={e.id} className="row" style={{ gridTemplateColumns: COLS }}>
               <span>{canAck && <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} aria-label="Select this error" />}</span>

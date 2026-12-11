@@ -5,7 +5,7 @@ import CallDetail from "../components/CallDetail.jsx";
 import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import { dueState } from "../toolCalls.js";
-import { Icon, Info, Modal, Pager, Spinner, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Icon, Info, Modal, Pager, Spinner, useConfirm, useToast } from "../ui.jsx";
 
 // What needs doing first: overdue, then today. The counts come from the server and cover every task.
 const RANGES = [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["this_week", "This week"], ["yesterday", "Yesterday"]];
@@ -111,10 +111,10 @@ export default function Tasks() {
       </div>
 
       {!data && <Spinner />}
-      {data && data.items.length === 0 && <div className="card"><p className="hint">
-        {q ? "No task matches that." : range === "overdue" && status === "pending" ? "Nothing is overdue."
-          : range === "today" && status === "pending" ? "Nothing is due today."
-            : "No tasks here. Press “Add a task” to make one."}</p></div>}
+      {data && data.items.length === 0 && <div className="card">{q
+        ? <EmptyState kind="search" title="No task matches that">Search looks through each task's title and the person it is for.</EmptyState>
+        : <EmptyState icon="check" title={range === "overdue" && status === "pending" ? "Nothing is overdue" : range === "today" && status === "pending" ? "Nothing is due today" : "No tasks here"}>
+          {range === "overdue" || range === "today" ? "Tasks with a due date show up here when they are due." : "Press “Add a task” to make one, or let an agent make them on calls."}</EmptyState>}</div>}
       {data && data.items.length > 0 && (
         <div className="card">
           <table className="rows">

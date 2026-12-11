@@ -2,7 +2,10 @@ import { can, useMe } from "../auth.jsx";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { get, post } from "../api.js";
-import { Info, Icon, Modal, plural, Spinner, usePaged, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, plural, Spinner, usePaged, useToast } from "../ui.jsx";
+
+// What the agent's language setting means on a call (the setting itself is chosen on the agent's Call settings).
+const LANGUAGE_WORDS = { auto: "Follows the caller's language", english: "English", hindi: "Hindi", mix: "Hinglish" };
 
 export default function Agents() {
   const toast = useToast();
@@ -20,20 +23,34 @@ export default function Agents() {
         {can(me, "agents.edit") && <div className="head-actions"><button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button></div>}
       </header>
       {agents.length === 0 ? (
-        <div className="card empty">No agents yet. Create one for each kind of call you make.</div>
+        <div className="card"><EmptyState icon="agent" title="Make your first agent"
+          action={can(me, "agents.edit") ? <button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button> : null}>
+          An agent is the voice on your calls. Make one for each kind of call, like EMI reminders.</EmptyState></div>
       ) : (
         <div className="agent-grid">
           {shown.map((a) => (
-            <div key={a.id} className="card agent-card" role="button" tabIndex={0} onClick={() => navigate(`/agents/${a.id}`)} onKeyDown={(e) => e.key === "Enter" && navigate(`/agents/${a.id}`)}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div className="avatar"><Icon name="agent" /></div>
-                {a.numbers.length > 0 && <span className="pill active">Answers {a.numbers.length > 1 ? plural(a.numbers.length, "number") : a.numbers[0]}</span>}
-                {a.settings?.call_window?.enabled && <span className="pill"><Icon name="clock" />{a.settings.call_window.start}–{a.settings.call_window.end}</span>}
+            <div key={a.id} className="card agent-card" role="button" tabIndex={0} aria-label={`Configure ${a.name}`}
+              onClick={() => navigate(`/agents/${a.id}`)} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && navigate(`/agents/${a.id}`)}>
+              <div className="agent-top">
+                <div className="avatar agent-mark"><Icon name="agent" /></div>
+                <span className="grow" />
+                {a.numbers.length > 0
+                  ? <span className="pill active">Answers {a.numbers.length > 1 ? plural(a.numbers.length, "number") : a.numbers[0]}</span>
+                  : <span className="pill muted">Not on a number</span>}
               </div>
-              <h3 style={{ margin: "4px 0 0", fontSize: 15 }}>{a.name}</h3>
+              <h3>{a.name}</h3>
               <div className="muted" style={{ minHeight: 36 }}>{a.description || "No description yet."}</div>
-              <div className="muted" style={{ display: "flex", gap: 16, marginTop: "auto", paddingTop: 12, borderTop: "1px solid var(--border)", fontFamily: "var(--mono)" }}>
-                <span>{plural(a.prompt_ids.length, "prompt")}</span><span>{plural(a.tools.length, "tool")}</span><span>{plural(a.call_count || 0, "call")}</span>
+              <div className="agent-facts">
+                <span><Icon name="chat" />{LANGUAGE_WORDS[a.settings?.language] ?? "Follows the caller's language"}</span>
+                {a.settings?.call_window?.enabled && <span><Icon name="clock" /><span className="num">{a.settings.call_window.start}–{a.settings.call_window.end}</span></span>}
+              </div>
+              <div className="agent-stats">
+                <span><b>{a.call_count || 0}</b> {a.call_count === 1 ? "call" : "calls"}</span><span><b>{a.prompt_ids.length}</b> {a.prompt_ids.length === 1 ? "prompt" : "prompts"}</span><span><b>{a.tools.length}</b> {a.tools.length === 1 ? "tool" : "tools"}</span>
+                <span className="grow" />
+                <span className="agent-actions">
+                  {can(me, "calls.place") && <button type="button" className="ghost small-btn" onClick={(e) => { e.stopPropagation(); navigate(`/calls?agent=${encodeURIComponent(a.id)}`); }}><Icon name="call" />Test call</button>}
+                  <button type="button" className="ghost small-btn" onClick={(e) => { e.stopPropagation(); navigate(`/agents/${a.id}`); }}>Configure</button>
+                </span>
               </div>
             </div>
           ))}

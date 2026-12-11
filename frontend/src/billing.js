@@ -69,16 +69,26 @@ export function minutesBadge(s) {
     const pending = s.reason === "subscription_pending";
     return {
       text: minutesText(0), level: "empty", target: "/plans",
-      action: pending ? "Waiting for payment" : "Choose a plan",
+      action: pending ? "Waiting for payment" : "Choose a plan", actionKind: pending ? "status" : "action",
       title: pending ? "Your plan starts when Kaho confirms payment. Until then you can look around." : "You have 0 minutes. Choose a plan to build agents and place calls.",
     };
   }
-  if (s.unmetered) return { text: "No limit", level: "ok", target: "/settings?tab=billing", action: null, title: "Your plan has no minute limit" };
+  if (s.unmetered) return { text: "No limit", level: "ok", target: "/settings?tab=billing", action: null, actionKind: null, title: "Your plan has no minute limit" };
   return {
-    text: minutesText(s.minutes_left), level: s.level, target: "/settings?tab=billing", action: null,
+    text: minutesText(s.minutes_left), level: s.level, target: "/settings?tab=billing", action: null, actionKind: null,
     title: s.level === "empty" ? "No minutes left. Click to top up." : s.level === "low" ? "Running low. Click to top up." : "Minutes left on your plan. Click for billing.",
   };
 }
 
 export const STATUS_WORDS = { pending: "Waiting for payment", active: "Active", expired: "Ended", suspended: "Suspended", cancelled: "Cancelled" };
 export const TOPUP_WORDS = { pending: "Waiting for Kaho", paid: "Added", rejected: "Not confirmed", cancelled: "Withdrawn" };
+
+/** This period's use as a share of all the minutes the period had (used + left), for a progress bar. Null when there
+ * is nothing to measure against: no limit, or no minutes used or left. An overdrawn balance counts as full. */
+export function usageShare(o) {
+  if (!o || o.unmetered) return null;
+  const used = Math.max(0, Number(o.used_this_period) || 0);
+  const total = used + Math.max(0, Number(o.minutes_left) || 0);
+  if (total === 0) return null;
+  return { used, total, pct: Math.round((100 * used) / total) };
+}

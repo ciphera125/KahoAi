@@ -8,11 +8,13 @@ import { get, patch, post } from "../api.js";
 import { isAdmin, useAuth } from "../auth.jsx";
 import { addPage, withDays } from "../feed.js";
 import { LogoMark, Wordmark } from "../logo.jsx";
-import { NAV } from "../nav.js";
+import { crumbs, NAV } from "../nav.js";
 import Tour from "./Tour.jsx";
 import { ago, Avatar, ErrorBoundary, Icon, initials, Modal, PasswordInput, useToast } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 import { minutesBadge } from "../billing.js";
+import { readTheme, toggleTheme } from "../theme.js";
+import { avatarKind, isOneEmoji, shrinkPicture } from "../avatar.js";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -46,7 +48,7 @@ export default function Layout() {
       <Tooltip.Provider delayDuration={80} skipDelayDuration={300}>
       <nav className={`rail${drawer ? " open" : ""}`} aria-label="Sections" onMouseEnter={enter} onMouseLeave={leave}>
         <div className="logo">
-          <LogoMark size={36} />
+          <LogoMark size={30} />
           <div className="rail-text brand">
             <b><Wordmark /></b>
             <OrgSwitcher />
@@ -74,22 +76,26 @@ export default function Layout() {
       </nav>
       </Tooltip.Provider>
       <main className="wrap">
+        <header className="topbar">
+          <button type="button" className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" /></button>
+          <span className="topbar-brand"><LogoMark size={26} waves={false} /><Wordmark /></span>
+          <Crumbs />
+          <span className="grow" />
+          <MinutesBadge />
+          <span className="topbar-sep" aria-hidden="true" />
+          <div className="topbar-tools">
+            <Bell />
+            <TourButton />
+            <ThemeToggle />
+          </div>
+        </header>
         <div className="inner">
           {me.support && (
             <div className="support-bar" role="status"><Icon name="eye" />
               <span>Kaho support is signed in as you. What is changed here is recorded as support.</span>
               <button type="button" className="ghost small-btn" onClick={signOut}>End support session</button></div>
           )}
-          <div className="topbar">
-            <button type="button" className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" /></button>
-            <span className="topbar-brand"><LogoMark size={30} waves={false} /><Wordmark /></span>
-            <span className="grow" />
-            <MinutesBadge />
-            <ThemeToggle />
-            <TourButton />
-            <Bell />
-          </div>
-          <motion.div key={location.pathname} className="page-enter" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+          <motion.div key={location.pathname} className="page-enter" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: "easeOut" }}>
             <ErrorBoundary resetKey={location.pathname}><Outlet /></ErrorBoundary>
           </motion.div>
         </div>
@@ -210,34 +216,46 @@ function MinutesBadge() {
   }, [load]);
   const b = minutesBadge(s);
   if (!b) return null;
+  // One quiet group: the minutes (with the plan's name beside them), then what needs doing. Waiting for payment is a
+  // status, not a button; only choosing a plan, something the person can do, is drawn as an action.
   return (
-    <>
-      {!s.locked && s.plan_name && <button type="button" className={`plan-badge plan-${String(s.plan_id ?? "").replace(/[^a-z0-9]/g, "")}`} title={`You are on the ${s.plan_name} plan. Click for details.`} aria-label={`${s.plan_name} plan`} onClick={() => navigate("/settings?tab=billing")}><Icon name="star" />{s.plan_name}</button>}
-      <button type="button" className={`minutes-badge ${b.level}`} title={b.title} aria-label={`${b.text} left. ${b.title}`} onClick={() => navigate(b.target)}>
+    <div className="plan-status">
+      <button type="button" className={`minutes-badge ${b.level}`} title={b.title} aria-label={`${b.text} left${s.plan_name && !s.locked ? ` on the ${s.plan_name} plan` : ""}. ${b.title}`} onClick={() => navigate(b.target)}>
         <Icon name="clock" /><span className="mb-num">{b.text}</span><span className="mb-word"> left</span>
+        {!s.locked && s.plan_name && <span className="mb-plan">{s.plan_name}</span>}
       </button>
-      {b.action && <button type="button" className="primary small-btn" title={b.title} onClick={() => navigate(b.target)}>{b.action}</button>}
-    </>
+      {b.actionKind === "status" && <span className="pay-status" role="status" title={b.title}><i aria-hidden="true" />{b.action}</span>}
+      {b.actionKind === "action" && <button type="button" className="ghost small-btn" title={b.title} onClick={() => navigate(b.target)}>{b.action}</button>}
+    </div>
   );
 }
 
-const THEME_KEY = "kaho.theme";
-function isDarkNow() {
-  const set = document.documentElement.dataset.theme;
-  if (set === "dark") return true;
-  if (set === "light") return false;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-}
-function ThemeToggle() {
-  const [dark, setDark] = useState(isDarkNow);
-  const toggle = () => {
-    const next = !dark ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* private window */ }
-    setDark(!dark);
-  };
+/** Where this page sits: its section, the page, and a tab or child page when there is one. */
+function Crumbs() {
+  const { pathname, search } = useLocation();
+  const parts = crumbs(pathname, search);
+  if (!parts.length) return null;
   return (
-    <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}>
+    <nav className="crumbs" aria-label="You are here">
+      {parts.map((p, i) => (
+        <span key={i} className={i === parts.length - 1 ? "here" : undefined} aria-current={i === parts.length - 1 ? "page" : undefined}>
+          {i > 0 && <Icon name="chevron" />}{p}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+// Dark unless this browser chose light (theme.js; public/theme-init.js applied it before the first paint).
+// Even reading window.localStorage can throw (storage blocked), so it is fetched inside a try.
+const storage = () => { try { return window.localStorage; } catch { return undefined; } };
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => readTheme(storage()));
+  const dark = theme === "dark";
+  const toggle = () => setTheme((t) => toggleTheme(t, document.documentElement, storage()));
+  return (
+    <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}>
       <Icon name={dark ? "sun" : "moon"} />
     </button>
   );
@@ -314,7 +332,7 @@ function Bell() {
   const rows = withDays(items);
   return (
     <div className="menu-wrap" ref={wrap}>
-      <button type="button" className="icon-btn" title="Notifications" aria-haspopup="true" aria-expanded={open}
+      <button type="button" className="icon-btn" title="Notifications" aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"} aria-haspopup="true" aria-expanded={open}
         onClick={() => setOpen((v) => !v)} style={{ position: "relative" }}>
         <Icon name="bell" />
         {unread > 0 && <span className="bell-count">{unread > 9 ? "9+" : unread}</span>}
@@ -355,11 +373,28 @@ function Profile({ onClose }) {
   const [changing, setChanging] = useState(false);
   const [cur, setCur] = useState(""); const [next, setNext] = useState("");
   const [icons, setIcons] = useState([]);
+  const [emoji, setEmoji] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef();
   useEffect(() => { get("/api/avatars").then(setIcons).catch(() => {}); }, []);
   const chooseIcon = async (icon) => {
-    try { await patch("/api/me/profile", { avatar: icon }); await refresh(); toast(icon ? "Icon changed." : "Back to your initials."); }
-    catch (e) { toast(e.message, true); }
+    try { await patch("/api/me/profile", { avatar: icon }); await refresh(); toast(icon ? "Icon changed." : "Back to your initials."); return true; }
+    catch (e) { toast(e.message, true); return false; }
   };
+  const ownEmoji = emoji.trim();
+  const saveEmoji = async () => {
+    if (!isOneEmoji(ownEmoji)) return toast("Type or paste one emoji, like 🐘.", true);
+    if (await chooseIcon(ownEmoji)) setEmoji("");
+  };
+  // A picture is made small in this browser first; the server checks it again before keeping it.
+  const savePicture = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try { await chooseIcon(await shrinkPicture(file)); }
+    catch (e) { toast(e.message, true); }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
+  const mine = avatarKind(me.avatar) === "picture" ? "picture" : me.avatar && !icons.includes(me.avatar) ? "emoji" : null;
   const changePassword = async () => {
     try { await post("/api/auth/password", { current: cur, new: next }); await refresh(); toast("Password changed."); setChanging(false); setCur(""); setNext(""); }
     catch (e) { toast(e.message, true); }
@@ -377,6 +412,20 @@ function Profile({ onClose }) {
             onClick={() => chooseIcon(icon)}>{icon}</button>
         ))}
       </div>
+      <div className="f own-icon-label">Or make it your own</div>
+      <div className="own-icon">
+        <div className={`own-emoji${mine === "emoji" ? " on" : ""}`}>
+          <input value={emoji} onChange={(e) => setEmoji(e.target.value)} onKeyDown={(e) => e.key === "Enter" && saveEmoji()}
+            placeholder="Type or paste an emoji" aria-label="Your own emoji" maxLength={32} autoComplete="off" />
+          <button type="button" className="ghost" onClick={saveEmoji} disabled={!ownEmoji}>Use emoji</button>
+        </div>
+        <span className="own-or">or</span>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => savePicture(e.target.files?.[0])} />
+        <button type="button" className={`ghost${mine === "picture" ? " on" : ""}`} onClick={() => fileRef.current?.click()} disabled={busy} aria-busy={busy}>
+          {busy ? <><span className="btn-spinner" aria-hidden="true" />Preparing…</> : <><Icon name="upload" />Upload a picture</>}
+        </button>
+      </div>
+      <p className="hint own-icon-hint">A picture is cropped to a square and made small. PNG, JPEG or WebP.</p>
       {me.avatar && <button type="button" className="link" style={{ marginBottom: "var(--s4)" }} onClick={() => chooseIcon(null)}>Go back to my initials</button>}
       {isAdmin(me) && <p className="hint" style={{ marginBottom: "var(--s4)" }}>To invite someone, open Settings, then People. You choose the role the invite code gives.</p>}
       {changing ? (

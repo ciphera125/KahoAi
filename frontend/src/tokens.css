@@ -1,0 +1,174 @@
+/* Kaho AI Studio design tokens: Terracotta & Neutral Obsidian (dark, the default) and warm ivory (light).
+   The ONLY file with colour values. Everything else uses these names (theme.test.js enforces it).
+   Dark is the default theme (:root); light applies when <html data-theme="light">.
+
+   Contrast adjustments to the brief's palette, each the smallest change that reaches WCAG AA 4.5:1
+   for small text (measured in theme.test.js):
+   - dark  --text-3  #8A8A8A -> #8F8F8F (muted text was 4.27 on hover rows, 4.24 on the selected background)
+   - light --text-3  #80736A -> #70645D (was 4.18 on the page, 3.87 on the sidebar, 3.65 on the selected background)
+   - light --accent  #B9654D -> #B1604A (white button text on it was 4.17)
+   - light --accent-text #995340, a deeper terracotta for links, selected navigation and active tabs
+     (#B9654D read 3.81 on the page and 3.32 on the selected background)
+   - light --warn #946B27 -> #8A6424, --info #4D718F -> #4B6E8B (4.07 and 4.36 on their own tints) */
+
+:root {
+  /* surfaces: neutral obsidian, no brown undertone, so terracotta stands out against them */
+  --bg: #101010;
+  --sidebar: #161616;
+  --surface: #1C1C1C;
+  --surface-2: #242424;
+  --hover: #282828;
+  --input: #141414;
+
+  /* terracotta, the one signature accent */
+  --accent: #DE9075;
+  --accent-hover: #E8A58E;
+  --accent-pressed: #C77A60;
+  --accent-soft: #35251F;
+  --accent-border: #52372D;
+  --on-accent: #171311;
+  --accent-text: #DE9075;
+
+  /* text */
+  --text: #F5F3F0;
+  --text-2: #A5A5A5;
+  --text-3: #8F8F8F;
+
+  /* lines */
+  --border: #303030;
+  --border-strong: #404040;
+  --focus: #DE9075;
+
+  /* meaning, on neutral tints */
+  --ok: #87B89B;
+  --warn: #D4B477;
+  --bad: #E18484;
+  --info: #8EA9C1;
+  --ok-soft: #1E2A23;
+  --warn-soft: #2B2619;
+  --bad-soft: #2F1F20;
+  --info-soft: #1E2730;
+  --warn-border: #4A3F26;
+  --neutral: #8A8A8A;
+  --on-bad: #171311;
+  --knob: #F5F3F0;
+
+  /* charts: terracotta first, then sage, sand, slate, lavender, grey */
+  --chart-1: #DE9075;
+  --chart-2: #87B89B;
+  --chart-3: #D4B477;
+  --chart-4: #8EA9C1;
+  --chart-5: #A99AB8;
+  --chart-6: #8A8A8A;
+  --chart-track: #262626;
+  --chart-grid: #2A2A2A;
+
+  /* tag colours (stored by name on each tag), drawn from the chart palette */
+  --t-marigold: #D4B477;
+  --t-plum: #8EA9C1;
+  --t-orchid: #A99AB8;
+  --t-teal: #87B89B;
+  --t-silver: #A5A5A5;
+  --t-rose: #DE9075;
+
+  /* the parrot keeps its gold beak; its body turns ivory so it shows on obsidian */
+  --logo-navy: #F5F3F0;
+  --logo-face: #161616;
+  --logo-gold: #F0A518;
+
+  /* depth: kept low; borders and surface steps carry the structure */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, .45), 0 16px 40px rgba(0, 0, 0, .5);
+  --scrim: rgba(0, 0, 0, .6);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23A5A5A5' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23171311' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #F7F4F0;
+  --sidebar: #F0EBE5;
+  --surface: #FFFDFA;
+  --surface-2: #FFFFFF;
+  --hover: #EDE7E0;
+
+  --accent: #B1604A;
+  --accent-hover: #A4543E;
+  --accent-pressed: #914733;
+  --accent-soft: #F3E2D9;
+  --on-accent: #FFFFFF;
+  --accent-text: #995340;
+  --accent-border: #E2C2B3;
+
+  --text: #29231F;
+  --text-2: #6F6259;
+  --text-3: #70645D;
+
+  --border: #E5DDD5;
+  --border-strong: #CFC2B7;
+  --focus: #B1604A;
+
+  --ok: #397451;
+  --warn: #8A6424;
+  --bad: #B54141;
+  --info: #4B6E8B;
+  --ok-soft: #E5F0E8;
+  --warn-soft: #F5ECD9;
+  --bad-soft: #F8E5E5;
+  --info-soft: #E5EDF4;
+  --neutral: #80736A;
+  --warn-border: #E6D3AE;
+  --on-bad: #FFFFFF;
+  --input: #FFFFFF;
+  --knob: #FFFFFF;
+
+  --chart-1: #B1604A;
+  --chart-2: #4F8A66;
+  --chart-3: #A9822F;
+  --chart-4: #557A9A;
+  --chart-5: #7E6C93;
+  --chart-6: #8C7F75;
+  --chart-track: #EDE7E0;
+  --chart-grid: #E5DDD5;
+
+  --t-marigold: #8A6424;
+  --t-plum: #4B6E8B;
+  --t-orchid: #7E6C93;
+  --t-teal: #397451;
+  --t-silver: #6F6259;
+  --t-rose: #995340;
+
+  --logo-navy: #0B1D4A;
+  --logo-face: #FFFFFF;
+  --logo-gold: #F0A518;
+
+  --shadow-sm: 0 1px 2px rgba(41, 35, 31, .06);
+  --shadow-pop: 0 1px 2px rgba(41, 35, 31, .06), 0 12px 32px rgba(41, 35, 31, .12);
+  --scrim: rgba(41, 35, 31, .38);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2372665E' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+
+  color-scheme: light;
+}
+
+/* the same in both themes: type, space, shape, motion */
+:root {
+  --sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --display: var(--sans);
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --r-sm: 6px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px;
+  --rail: 240px; --content: 1280px; --field: 40px; --button: 36px; --header: 60px;
+
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --fast: 150ms;
+  --base: 200ms;
+
+  /* names older stylesheets (the admin site) still use */
+  --gold: var(--accent);
+  --gold-soft: var(--accent-soft);
+  --gold-ink: var(--accent-text);
+  --navy: var(--text);
+}

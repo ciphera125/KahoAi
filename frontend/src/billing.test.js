@@ -98,3 +98,20 @@ test("minutesBadge: nothing to show when billing is off or not loaded", () => {
   assert.equal(minutesBadge(null), null);
   assert.equal(minutesBadge({ enforced: false }), null);
 });
+
+test("usageShare: this period's use as a share of everything the period had, or nothing when there is no measure", async () => {
+  const { usageShare } = await import("./billing.js");
+  assert.equal(usageShare({ unmetered: true, used_this_period: 10, minutes_left: null }), null);
+  assert.equal(usageShare({ unmetered: false, used_this_period: 0, minutes_left: 0 }), null);
+  assert.equal(usageShare(null), null);
+  assert.deepEqual(usageShare({ unmetered: false, used_this_period: 250, minutes_left: 750 }), { used: 250, total: 1000, pct: 25 });
+  assert.deepEqual(usageShare({ unmetered: false, used_this_period: 0, minutes_left: 500 }), { used: 0, total: 500, pct: 0 });
+  assert.deepEqual(usageShare({ unmetered: false, used_this_period: 300, minutes_left: -20 }), { used: 300, total: 300, pct: 100 }, "an overdrawn balance is full, not past full");
+  assert.deepEqual(usageShare({ unmetered: false, used_this_period: 1, minutes_left: 2 }), { used: 1, total: 3, pct: 33 });
+});
+
+test("minutesBadge: waiting for payment is a status to show, choosing a plan is an action to take", () => {
+  assert.equal(minutesBadge({ enforced: true, locked: true, reason: "subscription_pending" }).actionKind, "status");
+  assert.equal(minutesBadge({ enforced: true, locked: true, reason: "subscription_required" }).actionKind, "action");
+  assert.equal(minutesBadge({ enforced: true, locked: false, minutes_left: 10, level: "ok" }).actionKind, null);
+});

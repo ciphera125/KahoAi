@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { del, get, patch, post } from "../api.js";
 import { can, useMe } from "../auth.jsx";
-import { Info, Icon, Menu, Modal, Spinner, useConfirm, usePaged, useToast, whenShort, SaveButton } from "../ui.jsx";
+import { EmptyState, Info, Icon, Menu, Modal, Spinner, useConfirm, usePaged, useToast, whenShort, SaveButton } from "../ui.jsx";
 
 export default function Prompts() {
   const me = useMe();
@@ -28,7 +28,7 @@ export default function Prompts() {
       </header>
       <div className="card list">
         <div className="row head" style={{ gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr) 80px 110px 56px" }}><span>Prompt</span><span>Agent</span><span>Versions</span><span>Last edited</span><span /></div>
-        {prompts.length === 0 && <div className="empty">No prompts yet.</div>}
+        {prompts.length === 0 && <EmptyState icon="prompt" title="No prompts yet">An agent's prompt is its written brief. Each agent you make starts one.</EmptyState>}
         {shown.map((p) => (
           <div key={p.id} className="row" style={{ gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr) 80px 110px 56px" }}>
             <div style={{ minWidth: 0 }}>
