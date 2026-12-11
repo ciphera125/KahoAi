@@ -3,9 +3,10 @@
 // customer, and no key, token or secret is ever put in an answer.
 import { config as liveConfig } from "../config/env.js";
 import { pool, poolUsage } from "../db/pool.js";
+import * as Call from "../models/Call.js";
 import * as PhoneNumber from "../models/PhoneNumber.js";
 import { checkConnectionBudget, checkDatabaseRole } from "./startup.js";
-import { deleteRecording, putText, recordingsConfigured } from "./storage.js";
+import { deleteRecording, putText, recordingsConfigured, signRecording } from "./storage.js";
 
 const config = liveConfig; // `warnings` takes its own settings so a test can try others
 const deadline = () => AbortSignal.timeout(config.HEALTH_TIMEOUT_MS);
@@ -58,6 +59,19 @@ const CHECKS = [
     if (!(await putText(path, "ok"))) return no("Storage refused or did not answer a small test file, so recordings and records cannot be filed.");
     await deleteRecording(path);
     return yes("A test file was written and removed.");
+  }],
+  // Writing a test file is not the same as a recording playing: a wrong bucket setting passed the check above
+  // while every Listen button failed. So the newest real recording is asked for, the way the Studio asks.
+  ["recordings", "Recordings playing back", async (orgId) => {
+    if (!recordingsConfigured()) return no("Not set up: the storage settings are missing, so recordings cannot be played.");
+    const path = orgId ? await Call.newestRecordingPath(orgId) : null;
+    if (!path) return yes("No recordings yet to try.");
+    let link;
+    try { link = await signRecording(path, "check.opus"); } catch { return no("A recording could not be prepared: storage would not give out a link for the newest one. Check the recordings bucket setting."); }
+    const r = await http(link.url, { headers: { Range: "bytes=0-0" } });
+    if (r.error) return no(`A recording could not be opened: storage ${r.error}.`);
+    if (![200, 206].includes(r.res.status)) return no(`The newest recording is not there in storage (HTTP ${r.res.status}), so Listen cannot play it. Check the recordings bucket setting.`);
+    return yes("The newest recording was opened.");
   }],
   ["plivo", "Phone provider (Plivo)", async (orgId) => {
     const [id, token] = await PhoneNumber.plivoCredentials(orgId);
@@ -115,12 +129,21 @@ export const systemHealth = (orgId) => runChecks(CHECKS, orgId);
 // server) is for Kaho's staff (the admin site) and the server's logs; a customer needs to know whether it
 // works and who to tell. Their own Plivo account keeps its advice: that is theirs to fix.
 const CUSTOMER_LABELS = { database: "Saving your work", connections: "Handling many calls at once",
-  model: "The AI that builds and tests agents", storage: "Recordings and backups",
+  model: "The AI that builds and tests agents", storage: "Recordings and backups", recordings: "Playing back recordings",
   plivo: "Your Plivo account", phone_server: "Taking and placing calls" };
-const NOT_WORKING = "Not working right now. If it stays like this, tell Kaho support.";
+// What it means for them, in their words: no setting names, no addresses (owner, 2026-11-22).
+const WHY = {
+  database: "Your work cannot be saved or loaded right now, so pages may fail.",
+  connections: "Too many things are asking at once, so pages and calls may be slow.",
+  model: "The AI that builds and tests agents is not answering, so Kaho Builder and Test this agent will not work. Live calls are not affected by this one.",
+  storage: "Recordings and backups cannot be filed right now, so new recordings may not appear.",
+  recordings: "Recordings cannot be opened right now, so the Listen button will not play.",
+  phone_server: "Calls cannot reach our calling service, so calls may not connect.",
+};
+const SUPPORT = " If it stays like this, tell Kaho support.";
 export function forCustomer(result) {
   return { ok: result.ok, warnings: [], checks: result.checks.map((c) => ({ id: c.id, label: CUSTOMER_LABELS[c.id] ?? c.label,
-    ok: c.ok, ms: c.ms, detail: c.id === "plivo" ? c.detail : c.ok ? "Working." : NOT_WORKING })) };
+    ok: c.ok, ms: c.ms, detail: c.id === "plivo" ? c.detail : c.ok ? "Working." : `${WHY[c.id] ?? "This is not working right now."}${SUPPORT}` })) };
 }
 
 /** The parts of the platform that are not one organization's: for the admin site. */

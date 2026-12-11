@@ -240,7 +240,7 @@ export async function page(orgId, { page: p, perPage, peers = null, q = null, ag
 /** Calls currently in progress (ringing or on the line in the last 2 minutes). */
 export async function activeCalls(orgId) {
   const { rows } = await inOrg(orgId, (db) => db.query(`SELECT ${FIELDS} FROM calls
-    WHERE org_id = $1 AND (status = 'ringing' OR (status = 'answered' AND ended_at IS NULL))
+    WHERE org_id = $1 AND (status = 'ringing' OR (status = 'answered' AND ended_at IS NULL AND coalesce(duration_secs, 0) = 0))
       AND started_at > now() - interval '2 hours'
     ORDER BY started_at DESC LIMIT 50`, [orgId]));
   return rows.map(shape);
@@ -552,6 +552,13 @@ export async function recordingOf(orgId, callId) {
     "SELECT recording_path AS path, recording_bytes::int AS bytes, recording_mime AS mime FROM calls WHERE call_id = $1 AND org_id = $2 AND recording_path IS NOT NULL",
     [callId, orgId]));
   return rows[0] ?? null;
+}
+
+/** The path of the organization's newest recording, or null: the system check tries to open it. */
+export async function newestRecordingPath(orgId) {
+  const { rows } = await inOrg(orgId, (db) => db.query(
+    "SELECT recording_path AS path FROM calls WHERE org_id = $1 AND recording_path IS NOT NULL ORDER BY started_at DESC LIMIT 1", [orgId]));
+  return rows[0]?.path ?? null;
 }
 
 /** Minutes used over the last `days` days. Each call counts up to its next whole minute, the way carriers bill. */

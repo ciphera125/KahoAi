@@ -87,3 +87,22 @@ test("minutes tile: a plan waiting for payment says so, instead of 'no plan'", (
   const none = overviewTiles(d, { enforced: true, locked: true, reason: "subscription_required" }, null).find((t) => t.key === "minutes");
   assert.equal(none.sub, "No plan yet");
 });
+
+import { loadSetupCounts } from "./overview.js";
+
+// The Overview used to show the "Get ready for your first call" steps, all unticked, the moment the FIRST of four
+// counts arrived, then redrew them a second later as the rest came in (owner, 2026-12-12).
+test("setup counts are handed over once, after all four have answered, never one by one", async () => {
+  const seen = [];
+  const answers = { "/api/agents": [{}, {}], "/api/numbers": [{}], "/api/contacts?page=1&per_page=10": { total: 7 }, "/api/calls?page=1&per_page=10": { total: 3 } };
+  const get = (path) => new Promise((resolve) => setTimeout(() => { seen.push(path); resolve(answers[path]); }, path.includes("calls") ? 20 : 1));
+  const counts = await loadSetupCounts(get);
+  assert.equal(seen.length, 4);
+  assert.deepEqual(counts, { agents: 2, numbers: 1, contacts: 7, calls: 3 });
+});
+
+test("setup counts: one that fails is simply left out, and the others are still used", async () => {
+  const get = (path) => (path === "/api/numbers" ? Promise.reject(new Error("down")) : Promise.resolve(path === "/api/agents" ? [{}] : { total: 0 }));
+  const counts = await loadSetupCounts(get);
+  assert.deepEqual(counts, { agents: 1, contacts: 0, calls: 0 });
+});

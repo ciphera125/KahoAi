@@ -299,6 +299,7 @@ const PARTS = {
   database: ["Your saved information", "Where your agents, contacts and call history are kept."],
   model: ["The AI that talks", "The brain behind every conversation."],
   storage: ["Recordings and records", "Where call recordings and records are filed."],
+  recordings: ["Playing back recordings", "Opens your newest recording, the way the Listen button does."],
   plivo: ["Your phone line", "Needed to place and receive calls. Also needs credit."],
   phone_server: ["The calling service", "The part that is on the line with the person during a call."],
 };
@@ -319,7 +320,7 @@ function SystemCheck() {
           <b>{!d ? "Checking…" : bad ? `${bad} ${bad === 1 ? "thing needs" : "things need"} attention` : "Everything is working"}</b>
           <p className="hint">{!d ? "Trying each part for real." : bad ? "Calls may not work until these are fixed. The details are below." : "Every part your calls depend on answered. You are ready to make calls."}</p>
         </div>
-        <button className="ghost" disabled={busy} onClick={run}><Icon name="refresh" />{busy ? "Checking…" : "Check again"}</button>
+        <button className="ghost" disabled={busy} onClick={run}><Icon name="refresh" />{busy ? "Checking…" : "Check now"}</button>
       </div>
       {!d ? <Spinner /> : (
         <div className="card list">

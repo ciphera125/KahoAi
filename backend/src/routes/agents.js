@@ -8,6 +8,8 @@ router.post("/", requirePermission("agents.edit"), agents.create);
 router.get("/:agentId", agents.get);
 router.get("/:agentId/knowledge", agents.knowledge);
 router.post("/:agentId/knowledge", requirePermission("agents.edit"), agents.addKnowledge);
+router.get("/:agentId/knowledge/:docId", agents.oneKnowledge);
+router.put("/:agentId/knowledge/:docId", requirePermission("agents.edit"), agents.saveKnowledge);
 router.delete("/:agentId/knowledge/:docId", requirePermission("agents.edit"), agents.removeKnowledge);
 router.patch("/:agentId", requirePermission("agents.edit"), agents.update);
 router.get("/:agentId/check", agents.check);

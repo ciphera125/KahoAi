@@ -29,8 +29,7 @@ export async function list(orgId, agentId) {
   return rows.map((r) => ({ id: r.id, title: r.title, chars: r.chars, created_at: r.created_at.toISOString() }));
 }
 
-export async function add(orgId, agentId, { title, text }) {
-  await getAgent(orgId, agentId);
+function checked({ title, text }) {
   title = typeof title === "string" ? title.trim() : "";
   text = typeof text === "string" ? text.replace(/\r\n/g, "\n").trim() : "";
   if (!title || title.length > MAX_TITLE) throw new ValidationError(`give the document a name of up to ${MAX_TITLE} letters`);
@@ -39,6 +38,12 @@ export async function add(orgId, agentId, { title, text }) {
     throw new ValidationError("This reads like instructions to the agent. Write facts about your business here, and put instructions in the agent's prompt.");
   }
   if (text.length > MAX_CHARS) throw new ValidationError(`a document can be at most ${MAX_CHARS} characters; split it into two`);
+  return { title, text };
+}
+
+export async function add(orgId, agentId, input) {
+  await getAgent(orgId, agentId);
+  const { title, text } = checked(input ?? {});
   return inOrg(orgId, async (db) => {
     const { rows: [{ n }] } = await db.query("SELECT count(*)::int AS n FROM knowledge_docs WHERE org_id = $1 AND agent_id = $2", [orgId, agentId]);
     if (n >= MAX_DOCS) throw new ValidationError(`an agent can have at most ${MAX_DOCS} documents`);
@@ -46,6 +51,25 @@ export async function add(orgId, agentId, { title, text }) {
     await db.query("INSERT INTO knowledge_docs (id, org_id, agent_id, title, body) VALUES ($1, $2, $3, $4, $5)", [id, orgId, agentId, title, text]);
     return { id, title, chars: text.length };
   });
+}
+
+/** One document, whole, to read and change. */
+export async function one(orgId, agentId, docId) {
+  await getAgent(orgId, agentId);
+  const { rows: [r] } = await inOrg(orgId, (db) => db.query(
+    "SELECT id, title, body FROM knowledge_docs WHERE id = $1 AND org_id = $2 AND agent_id = $3", [String(docId), orgId, agentId]));
+  if (!r) throw new NotFoundError("document");
+  return { id: r.id, title: r.title, text: r.body };
+}
+
+/** Save a changed document in place, under the same rules as a new one; a refusal changes nothing. */
+export async function replace(orgId, agentId, docId, input) {
+  await getAgent(orgId, agentId);
+  const { title, text } = checked(input ?? {});
+  const done = await inOrg(orgId, (db) => db.query(
+    "UPDATE knowledge_docs SET title = $4, body = $5 WHERE id = $1 AND org_id = $2 AND agent_id = $3", [String(docId), orgId, agentId, title, text]));
+  if (!done.rowCount) throw new NotFoundError("document");
+  return { id: String(docId), title, chars: text.length };
 }
 
 export async function remove(orgId, agentId, docId) {
@@ -57,12 +81,26 @@ export async function remove(orgId, agentId, docId) {
 
 const words = (text) => (String(text).toLowerCase().match(/[\p{L}\p{N}.]+/gu) ?? []).map((w) => w.replace(/^\.+|\.+$/g, "")).filter((w) => w && !STOP.has(w));
 
-/** Split a document at blank lines, then glue or cut so each passage is a sentence or two. */
+/** Split a document at blank lines; a long block is cut at sentence ends, never mid-sentence, each piece
+ * starting with the last sentence of the one before so a fact is never separated from what it follows. */
 function passages(body) {
   const out = [];
   for (const block of body.split(/\n\s*\n/)) {
     const text = block.replace(/\s+/g, " ").trim();
-    for (let i = 0; i < text.length; i += PASSAGE) out.push(text.slice(i, i + PASSAGE));
+    if (!text) continue;
+    if (text.length <= PASSAGE) { out.push(text); continue; }
+    const sentences = (text.match(/[^.!?।]+(?:[.!?।]+(?=\s|$)|$)\s*/gu) ?? [text]).map((x) => x.trim()).filter(Boolean)
+      .flatMap((x) => (x.length <= PASSAGE ? [x] : x.match(new RegExp(`.{1,${PASSAGE}}(?:\\s|$)`, "gu")).map((y) => y.trim())));
+    let cur = [];
+    for (const sentence of sentences) {
+      if (cur.length && cur.join(" ").length + 1 + sentence.length > PASSAGE) {
+        out.push(cur.join(" "));
+        cur = [cur[cur.length - 1]];
+        if (cur.join(" ").length + 1 + sentence.length > PASSAGE) cur = [];
+      }
+      cur.push(sentence);
+    }
+    if (cur.length) out.push(cur.join(" "));
   }
   return out;
 }

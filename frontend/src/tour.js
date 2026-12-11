@@ -19,3 +19,19 @@ export const STEPS = [
   { path: "settings", title: "Settings", text: "The rules for your whole organization: calling hours, who can do what, keys for other systems, usage, a health check and a record of every change." },
   { title: "You are ready", text: "That is everything. You can run this tour again any time from the question mark at the top right. Good calling!" },
 ];
+
+// The tour starts by itself once for someone who has just signed up (owner, 2026-12-12): not for people who have had
+// an account a while, and never again once it was started, finished or skipped. Same shape as planPrompt.js.
+export const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
+const seenKey = (userId) => `kaho.tour-seen.${userId}`;
+
+export function shouldAutoStartTour(me, store, now = Date.now()) {
+  if (!me?.id) return false;
+  const made = Date.parse(me.created_at);
+  if (!Number.isFinite(made) || made > now || now - made > NEW_ACCOUNT_MS) return false;
+  try { return store.getItem(seenKey(me.id)) === null; } catch { return false; }
+}
+
+export function markTourSeen(userId, store) {
+  try { store.setItem(seenKey(userId), "1"); } catch { /* storage blocked: the tour then stays quiet */ }
+}

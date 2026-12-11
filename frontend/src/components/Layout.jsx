@@ -10,6 +10,8 @@ import { addPage, withDays } from "../feed.js";
 import { LogoMark, Wordmark } from "../logo.jsx";
 import { crumbs, NAV } from "../nav.js";
 import Tour from "./Tour.jsx";
+import { PLANS_EVENT, shouldShowFirstLoginPlans } from "../planPrompt.js";
+import { markTourSeen, shouldAutoStartTour } from "../tour.js";
 import { ago, Avatar, ErrorBoundary, Icon, initials, Modal, PasswordInput, useToast } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 import { minutesBadge } from "../billing.js";
@@ -101,6 +103,7 @@ export default function Layout() {
         </div>
       </main>
       {profile && <Profile onClose={() => setProfile(false)} />}
+      <AutoTour />
     </div>
   );
 }
@@ -403,7 +406,7 @@ function Profile({ onClose }) {
           <button type="button" className="ghost" onClick={() => fileRef.current?.click()} disabled={busy} aria-busy={busy}>
             {busy ? <><span className="btn-spinner" aria-hidden="true" />Preparing…</> : <><Icon name="upload" />{me.avatar ? "Change photo" : "Upload photo"}</>}
           </button>
-          {me.avatar && <button type="button" className="link" onClick={() => save({ avatar: null }, "Photo removed.")}>Remove photo</button>}
+          {me.avatar && <button type="button" className="ghost" onClick={() => save({ avatar: null }, "Photo removed.")}><Icon name="trash" />Remove photo</button>}
         </div>
       </div>
       <div className="field">
@@ -434,6 +437,20 @@ function Profile({ onClose }) {
       )}
     </Modal>
   );
+}
+
+/** Someone who has just signed up is walked through the Studio without having to find the tour (owner, 2026-12-12).
+ * The plan popup waits for it, then opens: two things should not fight for a new person's first minute. */
+function AutoTour() {
+  const { me } = useAuth();
+  const [open, setOpen] = useState(() => shouldAutoStartTour(me, window.localStorage));
+  if (!open) return null;
+  const done = () => {
+    markTourSeen(me.id, window.localStorage);
+    setOpen(false);
+    if (shouldShowFirstLoginPlans(me.billing, me.id, window.localStorage)) window.dispatchEvent(new Event(PLANS_EVENT));
+  };
+  return <Tour onClose={done} />;
 }
 
 /** The question mark beside the theme switch: opens the guided tour of every page. */

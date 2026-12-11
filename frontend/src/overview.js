@@ -40,3 +40,16 @@ export function setupSteps(counts) {
   const open = steps.find((s) => !s.done);
   return { steps, done: steps.filter((s) => s.done).length, total: steps.length, current: open ? open.key : null };
 }
+
+/** The four counts the setup checklist needs, asked together and returned together, so the checklist is drawn once
+ * with every answer rather than redrawn as each arrives. A count that fails is left out (its step stays open). */
+export async function loadSetupCounts(get) {
+  const [agents, numbers, contacts, calls] = await Promise.allSettled([
+    get("/api/agents"), get("/api/numbers"), get("/api/contacts?page=1&per_page=10"), get("/api/calls?page=1&per_page=10")]);
+  const out = {};
+  if (agents.status === "fulfilled") out.agents = agents.value.length;
+  if (numbers.status === "fulfilled") out.numbers = numbers.value.length;
+  if (contacts.status === "fulfilled") out.contacts = contacts.value.total;
+  if (calls.status === "fulfilled") out.calls = calls.value.total;
+  return out;
+}

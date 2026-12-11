@@ -4,18 +4,22 @@ import { db, freshDb, member, owner } from "./helpers.js";
 import { config } from "../src/config/env.js";
 import { startFakes } from "./fakes.js";
 
-let fakes, groq, storage, groqStatus, storageStatus, groqBody;
+let fakes, groq, storage, groqStatus, storageStatus, groqBody, signed, fileStatus;
 beforeAll(async () => {
   fakes = await startFakes();
   const mk = (port, handle) => new Promise((resolve) => { const s = http.createServer(handle); s.listen(port, "127.0.0.1", () => resolve(s)); });
   groq = await mk(18768, (req, res) => { res.writeHead(groqStatus, { "Content-Type": "application/json" }); res.end(groqBody ?? "{}"); });
-  storage = await mk(18767, (req, res) => { req.resume(); req.on("end", () => { res.writeHead(storageStatus); res.end("{}"); }); });
+  storage = await mk(18767, (req, res) => { req.resume(); req.on("end", () => {
+    if (req.url.includes("/object/sign/") && req.method === "POST" && signed) { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ signedURL: "/object/sign/call-recordings/x.opus?token=t" })); return; }
+    if (req.url.includes("/object/sign/") && req.method === "GET") { res.writeHead(fileStatus); res.end("x"); return; }
+    res.writeHead(storageStatus); res.end("{}");
+  }); });
 });
 afterAll(async () => { await fakes.close(); await Promise.all([groq, storage].map((s) => new Promise((r) => s.close(r)))); });
 const saved = { ...config };
 beforeEach(async () => {
   await freshDb();
-  groqStatus = 200; storageStatus = 200; groqBody = undefined;
+  groqStatus = 200; storageStatus = 200; groqBody = undefined; signed = true; fileStatus = 206;
   fakes.plivo.reply = { status: 200, body: {} };
   fakes.voice.reply = { status: 200, body: "<Response/>" };
   config.GROQ_API_KEY = "gsk_test_key_never_real";
@@ -42,7 +46,7 @@ describe("the system check says what is really working", () => {
     await withPlivo(b);
     const r = await full(b);
     expect(r.status).toBe(200);
-    expect(r.body.checks.map((c) => c.id)).toEqual(["database", "connections", "model", "storage", "plivo", "phone_server"]);
+    expect(r.body.checks.map((c) => c.id)).toEqual(["database", "connections", "model", "storage", "recordings", "plivo", "phone_server"]);
     expect(r.body.checks.every((c) => c.ok)).toBe(true);
     expect(r.body.ok).toBe(true);
     expect(fakes.plivo.requests.some((x) => x.method === "GET" && x.url.startsWith("/v1/Account/MAXXXXXXXXXXXXXXXXXX/"))).toBe(true);
@@ -118,6 +122,45 @@ describe("the system check says what is really working", () => {
     const v = await member(b, { email: "v@acme.in", name: "V" });
     expect((await v.get("/api/system/health")).status).toBe(403);
     expect((await db.query("SELECT 1")).rowCount).toBe(1);
+  });
+});
+
+const withRecording = async (b, path = "call-recordings/2026-12-12_0250_x.opus") => {
+  await db.query("INSERT INTO calls (call_id, org_id, status, started_at, recording_path) VALUES ('rec-health-1', $1, 'answered', now(), $2)", [b.user.org_id, path]);
+};
+
+describe("the system check really tries to play a recording (a stale setting made every Listen fail while this passed)", () => {
+  it("says there is nothing to try yet when the organization has no recordings", async () => {
+    const b = await owner();
+    expect(by(await full(b), "recordings")).toMatchObject({ ok: true, detail: expect.stringMatching(/no recordings yet/i) });
+  });
+
+  it("opens the newest recording for real and says it plays", async () => {
+    const b = await owner();
+    await withRecording(b);
+    const r = by(await full(b), "recordings");
+    expect(r).toMatchObject({ ok: true, detail: expect.stringMatching(/opened/i) });
+  });
+
+  it("says plainly when Storage will not give out a link, or the file is not there", async () => {
+    const b = await owner();
+    await withRecording(b);
+    signed = false; storageStatus = 400;
+    expect(by(await full(b), "recordings")).toMatchObject({ ok: false, detail: expect.stringMatching(/could not be (prepared|opened)/i) });
+    signed = true; fileStatus = 404;
+    expect(by(await full(b), "recordings")).toMatchObject({ ok: false, detail: expect.stringMatching(/not (there|found)|missing/i) });
+  });
+
+  it("tells a customer, in plain words and without internals, what is wrong and what it means for them", async () => {
+    const b = await owner();
+    await withRecording(b);
+    fileStatus = 404;
+    const r = await b.get("/api/system/health");
+    const c = by(r, "recordings");
+    expect(c).toMatchObject({ ok: false, label: "Playing back recordings" });
+    expect(c.detail).toMatch(/listen/i);
+    expect(c.detail.toLowerCase()).not.toMatch(/supabase|bucket|storage answered|404/);
+    for (const x of r.body.checks.filter((k) => !k.ok)) expect(x.detail.length, x.id).toBeGreaterThan(20);
   });
 });
 

@@ -6,6 +6,7 @@ import { get, post } from "../api.js";
 import { can, useAuth } from "../auth.jsx";
 import { planFacts, rupees } from "../billing.js";
 import { markPlansSeen, PLANS_EVENT, shouldShowFirstLoginPlans } from "../planPrompt.js";
+import { shouldAutoStartTour } from "../tour.js";
 import { Modal, Spinner, useToast } from "../ui.jsx";
 
 export default function PlanPrompt() {
@@ -19,8 +20,9 @@ export default function PlanPrompt() {
   const close = () => { setOpen(false); if (me?.id) markPlansSeen(me.id, window.localStorage); };
 
   useEffect(() => { // first sign-in without a plan
-    if (shouldShowFirstLoginPlans(me?.billing, me?.id, window.localStorage)) setOpen(true);
-  }, [me?.billing, me?.id]);
+    // A brand-new person is shown the tour first; it opens this popup when it ends.
+    if (shouldShowFirstLoginPlans(me?.billing, me?.id, window.localStorage) && !shouldAutoStartTour(me, window.localStorage)) setOpen(true);
+  }, [me]);
   useEffect(() => { // a change was refused for want of a plan
     const on = () => setOpen(true);
     window.addEventListener(PLANS_EVENT, on);

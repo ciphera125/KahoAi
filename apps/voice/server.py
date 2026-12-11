@@ -76,8 +76,8 @@ from resilience import DEFAULT_APOLOGY, safe_reason
 # that keeps running, so it gets one here.
 HANGUP_TIMEOUT_SECS = 10.0
 TRANSFER_TIMEOUT_SECS = 10.0
-# Three cutoff steps, each bounded by duration_limit.STEP_TIMEOUT_SECS, plus slack.
-CUTOFF_FINISH_SECS = 35.0
+# Five cutoff steps, each bounded by duration_limit.STEP_TIMEOUT_SECS, plus slack.
+CUTOFF_FINISH_SECS = 55.0
 
 # Plivo carries the call as 8kHz mu-law in both directions.
 PHONE_LINE_RATE = 8000
@@ -762,11 +762,8 @@ async def _run_call(
         cutoff_fired.set()  # first, so a failing transcript cannot hide that it fired
         worker.transcript.event(name, **fields)
 
-    steps = [
-        ("hang up via Plivo", serializer.hang_up),
-        ("cancel the pipeline", cancel_pipeline),
-        ("close the stream", websocket.close),
-    ]
+    steps = teardown_steps(hang_up=serializer.hang_up, worker=worker, close_stream=websocket.close,
+                           cancel_pipeline=cancel_pipeline)
     ending["steps"] = steps
     guard = asyncio.create_task(enforce_max_duration(limit, steps, record=on_cutoff))
     logger.info(f"Call {call_id} will be ended after at most {limit:g}s")
@@ -799,6 +796,30 @@ async def _run_call(
         # teardown never got that far, so its sender does not run on forever.
         asyncio.create_task(_close_sink_later(sink))
     logger.info(f"Call {call_id} finished")
+
+
+def teardown_steps(*, hang_up, worker, close_stream, cancel_pipeline=None) -> list:
+    """The steps that end a call from beside the pipeline (the ceiling and end_call's backstop).
+
+    The recording is saved by a step of its own: when the pipeline is stuck the handler's cleanup
+    may never run, and the audio would stay unfinished and never be uploaded (call e1a4052f)."""
+    async def cancel() -> None:
+        await worker.cancel(reason="maximum call duration")
+
+    async def save_recording() -> None:
+        finish_recording(worker)
+
+    async def close_record() -> None:
+        # Writes the call's closing line, which is what takes it off the Studio's Live page.
+        worker.transcript.end()
+
+    return [
+        ("hang up via Plivo", hang_up),
+        ("cancel the pipeline", cancel_pipeline or cancel),
+        ("close the stream", close_stream),
+        ("save the recording", save_recording),
+        ("close the call's record", close_record),
+    ]
 
 
 def finish_recording(worker) -> None:

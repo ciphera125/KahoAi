@@ -257,4 +257,16 @@ describe("active calls endpoint", () => {
     expect(r.status).toBe(200);
     expect(r.body.some((c) => c.call_id === "call-live1")).toBe(true);
   });
+
+  // Call e1a4052f (2026-12-12): it hung up, but the phone server never wrote the call's closing line, so it stayed
+  // "live" for two hours. Carrier says the call is over (a length is reported): it is not live.
+  it("does not list a call the carrier has reported as over, even if its closing line never came", async () => {
+    const b = await owner();
+    await line(b);
+    await internal("put", "/internal/v1/calls/call-hung").send({ ours: OURS, agent_id: "a1", status: "answered" });
+    await events("call-hung", [{ event: "call_start", at: at(2) }, { event: "call_party", number: "+919876543210", direction: "outbound", at: at(2) }]);
+    expect((await b.get("/api/calls/active")).body.some((c) => c.call_id === "call-hung")).toBe(true);
+    await internal("put", "/internal/v1/calls/call-hung").send({ ours: OURS, agent_id: "a1", status: "answered", duration_secs: 95 });
+    expect((await b.get("/api/calls/active")).body.some((c) => c.call_id === "call-hung")).toBe(false);
+  });
 });

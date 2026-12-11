@@ -92,4 +92,10 @@ export async function addKnowledge(req, res) {
   await note(req, "agent", `Added the document ${doc.title} to an agent`, "agents", req.params.agentId);
   res.json(doc);
 }
+export async function oneKnowledge(req, res) { res.json(await Knowledge.one(req.user.org_id, req.params.agentId, req.params.docId)); }
+export async function saveKnowledge(req, res) {
+  const doc = await Knowledge.replace(req.user.org_id, req.params.agentId, req.params.docId, req.body ?? {});
+  await note(req, "agent", `Changed the document ${doc.title} of an agent`, "agents", req.params.agentId);
+  res.json(doc);
+}
 export async function removeKnowledge(req, res) { res.json(await Knowledge.remove(req.user.org_id, req.params.agentId, req.params.docId)); }

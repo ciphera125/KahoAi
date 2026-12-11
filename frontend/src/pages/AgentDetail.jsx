@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { del, get, patch, post } from "../api.js";
+import { del, get, patch, post, put } from "../api.js";
 import { can, isAdmin, useMe } from "../auth.jsx";
 import AgentCalls from "../components/AgentCalls.jsx";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
@@ -624,7 +624,7 @@ function SettingsTab({ agent, limits, languages, onChanged }) {
   );
 }
 
-/** Documents the agent can answer from. Text only: paste it, or load a .txt, .md or .csv file. */
+/** Documents the agent can answer from. Text only: paste it, or import a .txt, .md or .csv file. */
 function KnowledgeTab({ agent, onChanged }) {
   const toast = useToast();
   const me = useMe();
@@ -633,6 +633,7 @@ function KnowledgeTab({ agent, onChanged }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null); // the id of the document being changed, or null for a new one
   const editable = can(me, "agents.edit");
   const on = agent.tools.includes("search_knowledge");
 
@@ -648,14 +649,28 @@ function KnowledgeTab({ agent, onChanged }) {
   const addDoc = async () => {
     setBusy(true);
     try {
-      await post(`/api/agents/${agent.id}/knowledge`, { title, text });
-      if (!on) await patch(`/api/agents/${agent.id}`, { tools: [...agent.tools, "search_knowledge"] });
-      setTitle(""); setText(""); toast("Added. Publish the agent to make it live."); load(); onChanged();
+      if (editing) {
+        await put(`/api/agents/${agent.id}/knowledge/${editing}`, { title, text });
+        toast("Saved. Publish the agent to make it live.");
+      } else {
+        await post(`/api/agents/${agent.id}/knowledge`, { title, text });
+        if (!on) await patch(`/api/agents/${agent.id}`, { tools: [...agent.tools, "search_knowledge"] });
+        toast("Added. Publish the agent to make it live.");
+      }
+      setTitle(""); setText(""); setEditing(null); load(); onChanged();
     } catch (e) { toast(e.message, true); } finally { setBusy(false); }
   };
+  const edit = async (d) => {
+    try {
+      const full = await get(`/api/agents/${agent.id}/knowledge/${d.id}`);
+      setEditing(d.id); setTitle(full.title); setText(full.text);
+      requestAnimationFrame(() => document.getElementById("kb-title")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    } catch (e) { toast(e.message, true); }
+  };
+  const cancelEdit = () => { setEditing(null); setTitle(""); setText(""); };
   const remove = async (d) => {
     if (!(await confirm({ title: `Remove “${d.title}”?`, text: "The agent will stop answering from it once you publish.", ok: "Remove" }))) return;
-    try { await del(`/api/agents/${agent.id}/knowledge/${d.id}`); load(); } catch (e) { toast(e.message, true); }
+    try { await del(`/api/agents/${agent.id}/knowledge/${d.id}`); if (editing === d.id) cancelEdit(); load(); } catch (e) { toast(e.message, true); }
   };
 
   return (
@@ -670,7 +685,9 @@ function KnowledgeTab({ agent, onChanged }) {
           <table className="rows"><tbody>
             {docs.map((d) => (
               <tr key={d.id}><td><b>{d.title}</b><div className="hint">{d.chars.toLocaleString("en-IN")} letters</div></td>
-                <td style={{ textAlign: "right" }}>{editable && <button className="ghost" onClick={() => remove(d)} aria-label={`Remove ${d.title}`}><Icon name="trash" /></button>}</td></tr>
+                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{editable && <>
+                  <button className="ghost" onClick={() => edit(d)} aria-label={`Edit ${d.title}`}><Icon name="pencil" />Edit</button>{" "}
+                  <button className="ghost" onClick={() => remove(d)} aria-label={`Remove ${d.title}`}><Icon name="trash" /></button></>}</td></tr>
             ))}
           </tbody></table>
         </div>
@@ -680,12 +697,13 @@ function KnowledgeTab({ agent, onChanged }) {
           <div className="field"><label className="f" htmlFor="kb-title">Name of the document</label>
             <input id="kb-title" value={title} maxLength={120} placeholder="Loan FAQ" onChange={(e) => setTitle(e.target.value)} /></div>
           <div className="field"><label className="f" htmlFor="kb-text">What it says</label>
-            <textarea id="kb-text" rows={8} value={text} maxLength={20000} placeholder="Paste the text here, or load a file below."
+            <textarea id="kb-text" rows={8} value={text} maxLength={20000} placeholder="Paste the text here, or import a file below."
               onChange={(e) => setText(e.target.value)} />
             <span className="hint">{text.length.toLocaleString("en-IN")} of 20,000 letters. Put a blank line between topics: the agent finds the right paragraph.</span></div>
           <div className="actions">
-            <label className="ghost file-pick">Load a text file<input type="file" accept=".txt,.md,.csv,text/plain" hidden onChange={(e) => readFile(e.target.files?.[0])} /></label>
-            <button className="primary" onClick={addDoc} disabled={busy || !title.trim() || !text.trim()}>Add document</button>
+            <label className="ghost file-pick">Import a text file<input type="file" accept=".txt,.md,.csv,text/plain" hidden onChange={(e) => readFile(e.target.files?.[0])} /></label>
+            {editing && <button className="ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>}
+            <button className="primary" onClick={addDoc} disabled={busy || !title.trim() || !text.trim()}>{editing ? "Save changes" : "Add document"}</button>
           </div>
         </div>
       )}

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { get } from "../api.js";
 import { can, useMe } from "../auth.jsx";
 import { chartFacts } from "../chart.js";
-import { overviewTiles, setupSteps } from "../overview.js";
+import { loadSetupCounts, overviewTiles, setupSteps } from "../overview.js";
 import { dayWord } from "../time.js";
 import { EmptyState, fmtDur, Icon, OutcomePill, plural, SkeletonRows, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
@@ -19,10 +19,9 @@ export default function Dashboard() {
   const [counts, setCounts] = useState({});
   useEffect(() => {
     get("/api/billing/summary").then(setBilling).catch(() => {});
-    get("/api/agents").then((a) => { setAgents(a); setCounts((c) => ({ ...c, agents: a.length })); }).catch(() => {});
-    get("/api/numbers").then((n) => setCounts((c) => ({ ...c, numbers: n.length }))).catch(() => {});
-    get("/api/contacts?page=1&per_page=10").then((r) => setCounts((c) => ({ ...c, contacts: r.total }))).catch(() => {});
-    get("/api/calls?page=1&per_page=10").then((r) => setCounts((c) => ({ ...c, calls: r.total }))).catch(() => {});
+    get("/api/agents").then(setAgents).catch(() => {});
+    // Drawn once, with all four counts: showing it as each one arrives made it flash unticked steps first.
+    loadSetupCounts(get).then(setCounts);
   }, []);
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
