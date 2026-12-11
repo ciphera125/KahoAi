@@ -12,6 +12,34 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-12 (night). **Newest, read first: recordings, Live calls, Google linking, the profile popup, the plan popup, Knowledge editing, the
+system check and the first-sign-up tour are all built and pushed (`c96309f`).** Session log entry "2026-12-12" has the detail. Short version:
+
+- **Recordings did not play** because `backend/.env` still said `SUPABASE_RECORDINGS_BUCKET=call-recordings` (old bucket, Supabase answers 400); it is
+  `kaho-customer-records` now, as in the examples. **A backend restart is needed after any `.env` change.** Today's call `e1a4052f` had no recording
+  because the call hung after `end_call`: the teardown now saves the recording and writes the call's closing line itself
+  (`server.teardown_steps`, tests in `apps/voice/tests/test_call_teardown.py`). **Why the call stalls after a graceful end is NOT found** (also seen on
+  `c8f8d8ab`, 2026-11-22); both calls used the newer "goodbye_spoken" path. A fresh real call is the check.
+- **Live page** no longer lists a call the carrier reported as over (`duration_secs` > 0). Two old calls were stuck "answered" with no `ended_at`.
+- **Google sign-in now LINKS an existing password account** with the same verified e-mail (reverses 2026-12-11); other sessions are signed out. Residual
+  risk: password sign-up does not verify e-mail (pre-registration). In `CLEANROOM.md`.
+- **Plan popup:** the rate card opens once on a first sign-in with no plan, and when a change is refused with `subscription_required`
+  (`frontend/src/planPrompt.js`, `components/PlanPrompt.jsx`). No payment gateway yet: **Razorpay is the recommended one, not started** (needs the
+  owner's account and test keys). Activate only from the signed server-to-server confirmation, idempotently; pen-test it.
+- **Profile popup** (photo, name, email, password, sign out; `PATCH /api/me/profile` takes `name`), **Knowledge** (Edit/Save, "Import a text file", passages cut
+  at sentence ends; still keyword search, top 3), **system check** (opens the newest recording; plain customer wording), **Overview** (setup steps drawn once),
+  **tour** starts by itself for accounts under 24 hours old and the plan popup waits for it, **bell** icon larger / count smaller.
+- **Running locally:** backend :8020 and phone server :8765 were restarted by this session (logs `/tmp/kaho-local-api.log`, `/tmp/kaho-local-voice.log`);
+  **ngrok was started by this session** for `open-buckskin-wolverine.ngrok-free.dev` -> :8765 and dies with the Mac or if another machine takes the
+  address (ERR_NGROK_334 was the earlier blocker; the Studio's "voice server answered 404" means the tunnel is down or elsewhere).
+- **Open:** GitHub CI not checked (`gh` missing); no real call since the teardown fix; Google sign-in never tried end to end; "Change password" fails for
+  Google-created accounts; e-mail verification at sign-up; no gateway; the AWS server still not created (owner owes: budget-alert address and "go");
+  Activate answer due about Dec 16-22; keys pasted in chat still to rotate (this session also printed the Supabase secret key to the terminal once);
+  `CLAUDE.md` still says "No plan, no Studio" and omits Google sign-in; the frontend theme test fails only because the folder name has a space.
+  Tests: backend 1124 (34 skipped), voice 1092, Studio 142 (+1 that failure).
+
+Previous header (2026-12-11) follows.
+
 Last updated: 2026-12-11. **Newest, read first: Google sign-in is built and pushed (`4c5b723`), Aayushi's "look around without a plan"
 is merged (`480566a`), and the backend host is now AWS Mumbai, waiting on two answers from the owner.** Session log entry "2026-12-11" has the detail.
 
@@ -2742,3 +2770,23 @@ other things later". Nothing was created in AWS, Cloudflare or Plivo.
 
 **Not done:** a real Google sign-in; GitHub CI on `4c5b723`; `CLAUDE.md` refresh; the ngrok conflict; everything still open from 2026-12-07
 (keys pasted in chat rotated, Supabase network access, Supabase-stored recordings never deleted, `SECRETS_KEY` stored safely).
+
+## 2026-12-12: recordings, Live, Google linking, profile, plan popup, Knowledge, system check, tour
+
+Owner's requests, in order, all built test-first (red run shown before green) and pushed as `c96309f` (an earlier part was committed by the owner as `604be69`).
+
+**Plan popup** (recommended by this session: first-sign-in popup + popup at the moment a change is refused, not on every login; "Look around first" always
+closes it). **Google:** existing password accounts now link instead of being refused. **Profile:** photo upload/remove (a button), editable name, e-mail
+read-only, change password, sign out; the emoji grid and "sign out other browsers" are gone. **Recordings/Listen:** the stale bucket in `backend/.env`
+(measured: Supabase signs the object in `kaho-customer-records`, 400 in `call-recordings`); today's call had no file saved because the handler's cleanup never
+ran, so the out-of-band teardown now saves it and closes the transcript (`call_end`). Today's WAV was uploaded by hand and reported to the Studio.
+**Live:** query now also requires `duration_secs` = 0. **Knowledge:** `GET/PUT /api/agents/:id/knowledge/:docId`, sentence-aware passages, Edit/Save in the
+agent's Knowledge tab. **System check:** new `recordings` check; customers read per-check plain sentences. **Overview:** `loadSetupCounts` loads the four counts
+together. **Tour:** `shouldAutoStartTour` (account under 24h, once per person). **Admin screenshot "HTTP 500":** only the backend restarting; not a bug.
+
+**Attacks:** run in tests: cross-organization and role attempts on the new knowledge routes, hostile/oversized/prompt-injection documents, name-edit tampering,
+Google link with another `sub` or a switched-off account. Reasoned only: pre-registration before Google linking.
+
+**Not done / to check:** why the call stalls after a graceful `end_call` (above); CI; a fresh real call to confirm Listen and Live; model-based knowledge search;
+speech and voice providers are not part of the system check; Razorpay; AWS server. The owner asked about general UI lag: nothing measured or changed (no
+single cause found); ask which page, then profile it.
