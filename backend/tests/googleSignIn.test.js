@@ -111,16 +111,43 @@ describe("Continue with Google", () => {
     expect((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n).toBe(0);
   });
 
-  it("never merges into an existing password account with the same e-mail", async () => {
-    await owner({ email: "meera@gmail.com" });
+  // Owner, 2026-12-12: someone who signed up with a password and later presses "Continue with Google" with the same
+  // verified e-mail is the same person; refusing them was a bug. Google's verified e-mail is the proof.
+  it("signs an existing password account in with Google and links it, keeping the password working", async () => {
+    const o = await owner({ email: "meera@gmail.com" });
+    const old = browser();
+    await old.post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" });
     const b = browser();
     const { r } = await googleSignIn(b);
+    expect(r.headers.location).toBe(`${STUDIO}/`);
+    expect((await b.get("/api/me")).body).toMatchObject({ email: "meera@gmail.com", org_id: o.user.org_id });
+    expect((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n).toBe(1);
+    expect((await db.query("SELECT google_sub FROM users")).rows[0].google_sub).toBe("109876543210987654321");
+    expect((await browser().post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" })).status).toBe(200);
+    expect((await old.get("/api/me")).status).toBe(401); // linking signs every other session out
+    const again = browser();
+    expect((await googleSignIn(again)).r.headers.location).toBe(`${STUDIO}/`); // next time it is matched by Google's id
+    expect((await again.get("/api/me")).status).toBe(200);
+  });
+
+  it("does not link a different Google identity to an account already linked to another", async () => {
+    await owner({ email: "meera@gmail.com" });
+    await googleSignIn(browser());
+    const b = browser();
+    const { r } = await googleSignIn(b, { claims: (n) => person(n, { sub: "999999999999999999999" }) });
     expect(errorOf(r)).toBe("exists");
-    expect(r.headers["set-cookie"]?.some((c) => c.startsWith("kaho_session=") && !/kaho_session=;/.test(c))).toBeFalsy();
+    expect((await b.get("/api/me")).status).toBe(401);
+    expect((await db.query("SELECT google_sub FROM users")).rows[0].google_sub).toBe("109876543210987654321");
+  });
+
+  it("does not link, or sign in, a switched-off password account", async () => {
+    await owner({ email: "meera@gmail.com" });
+    await db.query("UPDATE users SET disabled_at = now()");
+    const b = browser();
+    const { r } = await googleSignIn(b);
+    expect(errorOf(r)).toBe("disabled");
     expect((await b.get("/api/me")).status).toBe(401);
     expect((await db.query("SELECT google_sub FROM users")).rows[0].google_sub).toBeNull();
-    const pw = await browser().post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" });
-    expect(pw.status).toBe(200);
   });
 
   it("refuses an e-mail Google has not verified", async () => {

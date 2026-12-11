@@ -126,8 +126,12 @@ export function avatars(_req, res) {
 
 /** What a person changes about themselves. Today: their icon. */
 export async function updateProfile(req, res) {
-  const { avatar } = req.body ?? {};
-  if (avatar === undefined) throw new ValidationError("say which icon, or null to remove it");
-  const saved = await User.setAvatar(req.user.id, avatar);
-  res.json({ avatar: saved });
+  const { avatar, name } = req.body ?? {};
+  if (avatar === undefined && name === undefined) throw new ValidationError("say what to change: a name, or an icon (null removes it)");
+  const out = {};
+  // Check both before saving either, so a bad name never leaves a half-saved profile.
+  const cleanName = name === undefined ? undefined : User.cleanName(name);
+  if (avatar !== undefined) out.avatar = await User.setAvatar(req.user.id, avatar);
+  if (cleanName !== undefined) out.name = await User.setName(req.user.id, cleanName);
+  res.json(out);
 }

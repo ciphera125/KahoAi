@@ -2,6 +2,7 @@
 // cookie the browser holds; this only mirrors what /api/me returns so the UI
 // can show the right things. The server is what actually enforces access.
 import { createContext, useCallback as useCb, useContext, useEffect, useState } from "react";
+import { opensPlansOnRefusal, PLANS_EVENT } from "./planPrompt.js";
 import { get, post, setPaymentRequiredHandler, setUnauthorizedHandler } from "./api.js";
 
 const AuthCtx = createContext(null);
@@ -21,7 +22,10 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => setMe(null));
-    setPaymentRequiredHandler(() => { refresh(); });
+    setPaymentRequiredHandler((code) => {
+      refresh();
+      if (opensPlansOnRefusal(code)) window.dispatchEvent(new Event(PLANS_EVENT)); // the moment of need: show the rate card here
+    });
     refresh();
   }, [refresh]);
 

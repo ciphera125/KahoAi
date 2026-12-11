@@ -5,7 +5,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { get, patch, post } from "../api.js";
-import { isAdmin, useAuth } from "../auth.jsx";
+import { useAuth } from "../auth.jsx";
 import { addPage, withDays } from "../feed.js";
 import { LogoMark, Wordmark } from "../logo.jsx";
 import { crumbs, NAV } from "../nav.js";
@@ -14,7 +14,7 @@ import { ago, Avatar, ErrorBoundary, Icon, initials, Modal, PasswordInput, useTo
 import { startPolling } from "../poll.js";
 import { minutesBadge } from "../billing.js";
 import { readTheme, toggleTheme } from "../theme.js";
-import { avatarKind, isOneEmoji, shrinkPicture } from "../avatar.js";
+import { shrinkPicture } from "../avatar.js";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -370,75 +370,66 @@ function Bell() {
 function Profile({ onClose }) {
   const { me, refresh, signOut: onSignOut } = useAuth();
   const toast = useToast();
+  const [name, setName] = useState(me.name);
+  const [savingName, setSavingName] = useState(false);
   const [changing, setChanging] = useState(false);
   const [cur, setCur] = useState(""); const [next, setNext] = useState("");
-  const [icons, setIcons] = useState([]);
-  const [emoji, setEmoji] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
-  useEffect(() => { get("/api/avatars").then(setIcons).catch(() => {}); }, []);
-  const chooseIcon = async (icon) => {
-    try { await patch("/api/me/profile", { avatar: icon }); await refresh(); toast(icon ? "Icon changed." : "Back to your initials."); return true; }
+  const tidy = name.replace(/\s+/g, " ").trim();
+  const save = async (body, done) => {
+    try { await patch("/api/me/profile", body); await refresh(); toast(done); return true; }
     catch (e) { toast(e.message, true); return false; }
-  };
-  const ownEmoji = emoji.trim();
-  const saveEmoji = async () => {
-    if (!isOneEmoji(ownEmoji)) return toast("Type or paste one emoji, like 🐘.", true);
-    if (await chooseIcon(ownEmoji)) setEmoji("");
   };
   // A picture is made small in this browser first; the server checks it again before keeping it.
   const savePicture = async (file) => {
     if (!file) return;
     setBusy(true);
-    try { await chooseIcon(await shrinkPicture(file)); }
+    try { await save({ avatar: await shrinkPicture(file) }, "Photo changed."); }
     catch (e) { toast(e.message, true); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
-  const mine = avatarKind(me.avatar) === "picture" ? "picture" : me.avatar && !icons.includes(me.avatar) ? "emoji" : null;
+  const saveName = async () => { setSavingName(true); await save({ name: tidy }, "Name saved."); setSavingName(false); };
   const changePassword = async () => {
     try { await post("/api/auth/password", { current: cur, new: next }); await refresh(); toast("Password changed."); setChanging(false); setCur(""); setNext(""); }
     catch (e) { toast(e.message, true); }
   };
   return (
-    <Modal title={me.name} onClose={onClose} wide>
+    <Modal title="Your profile" onClose={onClose}>
       <div className="profile-head">
         <Avatar name={me.name} avatar={me.avatar} className="big" />
-        <div className="muted role">{roleLabel(me.role)} · {me.org_name} · {me.email}</div>
-      </div>
-      <div className="f">Pick an icon for yourself</div>
-      <div className="icon-grid" role="radiogroup" aria-label="Your icon">
-        {icons.map((icon) => (
-          <button key={icon} type="button" role="radio" aria-checked={me.avatar === icon} className={me.avatar === icon ? "on" : ""}
-            onClick={() => chooseIcon(icon)}>{icon}</button>
-        ))}
-      </div>
-      <div className="f own-icon-label">Or make it your own</div>
-      <div className="own-icon">
-        <div className={`own-emoji${mine === "emoji" ? " on" : ""}`}>
-          <input value={emoji} onChange={(e) => setEmoji(e.target.value)} onKeyDown={(e) => e.key === "Enter" && saveEmoji()}
-            placeholder="Type or paste an emoji" aria-label="Your own emoji" maxLength={32} autoComplete="off" />
-          <button type="button" className="ghost" onClick={saveEmoji} disabled={!ownEmoji}>Use emoji</button>
+        <div className="profile-photo">
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => savePicture(e.target.files?.[0])} />
+          <button type="button" className="ghost" onClick={() => fileRef.current?.click()} disabled={busy} aria-busy={busy}>
+            {busy ? <><span className="btn-spinner" aria-hidden="true" />Preparing…</> : <><Icon name="upload" />{me.avatar ? "Change photo" : "Upload photo"}</>}
+          </button>
+          {me.avatar && <button type="button" className="link" onClick={() => save({ avatar: null }, "Photo removed.")}>Remove photo</button>}
         </div>
-        <span className="own-or">or</span>
-        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => savePicture(e.target.files?.[0])} />
-        <button type="button" className={`ghost${mine === "picture" ? " on" : ""}`} onClick={() => fileRef.current?.click()} disabled={busy} aria-busy={busy}>
-          {busy ? <><span className="btn-spinner" aria-hidden="true" />Preparing…</> : <><Icon name="upload" />Upload a picture</>}
-        </button>
       </div>
-      <p className="hint own-icon-hint">A picture is cropped to a square and made small. PNG, JPEG or WebP.</p>
-      {me.avatar && <button type="button" className="link" style={{ marginBottom: "var(--s4)" }} onClick={() => chooseIcon(null)}>Go back to my initials</button>}
-      {isAdmin(me) && <p className="hint" style={{ marginBottom: "var(--s4)" }}>To invite someone, open Settings, then People. You choose the role the invite code gives.</p>}
+      <div className="field">
+        <label className="f" htmlFor="profile-name">Name</label>
+        <div className="own-emoji">
+          <input id="profile-name" value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && tidy && tidy !== me.name && saveName()} />
+          <button type="button" className="primary" onClick={saveName} disabled={!tidy || tidy === me.name || savingName}>Save</button>
+        </div>
+      </div>
+      <div className="field">
+        <label className="f" htmlFor="profile-email">Email</label>
+        <input id="profile-email" value={me.email} readOnly disabled />
+        <span className="hint">{roleLabel(me.role)} at {me.org_name}</span>
+      </div>
       {changing ? (
         <div className="card">
           <div className="field"><label className="f">Current password</label><PasswordInput value={cur} onChange={(e) => setCur(e.target.value)} /></div>
           <div className="field"><label className="f">New password</label><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" /></div>
-          <div className="actions"><button className="primary" onClick={changePassword}>Change password</button><button className="ghost" onClick={() => setChanging(false)}>Cancel</button></div>
+          <div className="actions"><button className="primary" onClick={changePassword} disabled={!cur || next.length < 8}>Change password</button><button className="ghost" onClick={() => setChanging(false)}>Cancel</button></div>
         </div>
       ) : (
         <div className="actions">
-          <button type="button" className="ghost" onClick={() => setChanging(true)}>Change password</button>
-          <button type="button" className="ghost" onClick={() => post("/api/auth/logout-others").then(() => toast("Signed out your other browsers.")).catch((e) => toast(e.message, true))}>Sign out other browsers</button>
-          <button type="button" className="danger" onClick={onSignOut}>Sign out</button>
+          <button type="button" className="ghost" onClick={() => setChanging(true)}><Icon name="shield" />Change password</button>
+          <span className="grow" />
+          <button type="button" className="danger" onClick={onSignOut}><Icon name="out" />Sign out</button>
         </div>
       )}
     </Modal>

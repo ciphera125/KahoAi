@@ -5,7 +5,7 @@ let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 // A 402 with a `subscription_*` code means the organization's plan is not open, so a change was refused: the page
 // asks who is signed in again (the minutes badge updates), and the error's own words say to choose a plan.
-let onPaymentRequired = () => {};
+let onPaymentRequired = (_code) => {};
 export const setPaymentRequiredHandler = (fn) => { onPaymentRequired = fn; };
 
 export class ApiError extends Error {
@@ -33,7 +33,7 @@ export async function api(method, path, body) {
     onUnauthorized();
     throw new ApiError("Please sign in again.", 401, data);
   }
-  if (res.status === 402 && typeof data.code === "string" && data.code.startsWith("subscription_")) onPaymentRequired();
+  if (res.status === 402 && typeof data.code === "string" && data.code.startsWith("subscription_")) onPaymentRequired(data.code);
   if (!res.ok) throw new ApiError(data.error || `Something went wrong (HTTP ${res.status})`, res.status, data);
   return data;
 }

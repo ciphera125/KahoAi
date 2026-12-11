@@ -23,6 +23,7 @@ import ErrorLogs from "./pages/ErrorLogs.jsx";
 import Settings from "./pages/Settings.jsx";
 import Live from "./pages/Live.jsx";
 import ChoosePlan from "./pages/ChoosePlan.jsx";
+import PlanPrompt from "./components/PlanPrompt.jsx";
 import SupportSignIn from "./pages/SupportSignIn.jsx";
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
   // change until a plan is paid for; the rate card is its own page, /plans, reached from the minutes badge.
   return (
     <TagsProvider>
+      <PlanPrompt />
       <Routes>
         <Route path="/plans" element={<ChoosePlan />} />
         <Route element={<Layout />}>

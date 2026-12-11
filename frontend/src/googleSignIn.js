@@ -14,7 +14,7 @@ export function googleStartUrl({ organization = "", invite = "" } = {}) {
 
 const TEXT = {
   cancelled: "Google sign-in was cancelled. Try again whenever you are ready.",
-  exists: "An account with this e-mail already uses a password. Sign in with your password instead.",
+  exists: "This e-mail is already linked to a different Google account. Use that one, or sign in with your password.",
   unverified: "Google has not verified this e-mail address, so it cannot be used to sign in.",
   invite: "That invite code is not valid. Codes work once, for a week; ask for a new one.",
   organization: "The organization name is over 80 characters.",

@@ -114,8 +114,8 @@ export class GoogleRefusal extends Error {
 
 /**
  * The account for a Google identity Google has checked: the one already linked to it, or a new one (its own
- * organization, or the invite's). An existing account with the same e-mail is never taken over: whoever holds
- * that password must stay the only way in (owner's rule, 2026-12-11), so that is refused, not merged.
+ * organization, or the invite's). An existing password account with the same Google-verified e-mail is linked to it
+ * (owner, 2026-12-12; it was refused on 2026-12-11), never duplicated.
  * Returns { user, created }.
  */
 export async function googleAccount({ sub, email, name, organization = "", invite = "" }) {
@@ -129,7 +129,17 @@ export async function googleAccount({ sub, email, name, organization = "", invit
       if (known.disabled_at) throw new GoogleRefusal("disabled");
       return { user: publicUser(known), created: false };
     }
-    if ((await db.query("SELECT 1 FROM users WHERE email = $1", [email])).rowCount) throw new GoogleRefusal("exists");
+    // The same person with a password: Google has verified this e-mail (owner, 2026-12-12), so link the two. Their
+    // password keeps working; every other session is signed out, so whoever held the account before must sign in again.
+    const { rows: [mine] } = await db.query(`SELECT ${USER_COLS}, u.disabled_at, u.google_sub FROM users u JOIN memberships m ON m.user_id = u.id
+      JOIN organizations o ON o.id = m.org_id WHERE u.email = $1 ORDER BY (m.org_id = u.org_id) DESC, m.created_at LIMIT 1`, [email]);
+    if (mine) {
+      if (mine.disabled_at) throw new GoogleRefusal("disabled");
+      if (mine.google_sub) throw new GoogleRefusal("exists"); // already linked to a different Google account
+      await db.query("UPDATE users SET google_sub = $1 WHERE id = $2 AND google_sub IS NULL", [sub, mine.id]);
+      await db.query("DELETE FROM sessions WHERE user_id = $1", [mine.id]);
+      return { user: publicUser(mine), created: false };
+    }
     // No password: a random value in the hash column, which no scrypt output will ever equal.
     const user = await createAccount(db, { name, email, invite: invite || null, googleSub: sub,
       organization: organization || `${name}'s team`.slice(0, 80), salt: randomBytes(16).toString("hex"), hash: randomBytes(32).toString("hex") })
@@ -401,6 +411,20 @@ export async function joinOrganization(userId, invite) {
 }
 
 /** Choose (or clear) the icon shown for this person: one of AVATARS, one emoji, a small picture, or null (validAvatar). */
+/** A person's own name: text, one line, 1 to 80 characters once tidied; otherwise a ValidationError. */
+export function cleanName(name) {
+  if (typeof name !== "string") throw new ValidationError("the name must be text");
+  const tidy = name.replace(/\s+/g, " ").trim();
+  if (tidy.length < 1 || tidy.length > 80) throw new ValidationError("the name must be 1 to 80 characters");
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(tidy)) throw new ValidationError("the name has characters that cannot be shown");
+  return tidy;
+}
+
+export async function setName(userId, name) {
+  await asSystem((db) => db.query("UPDATE users SET name = $2 WHERE id = $1", [userId, name]));
+  return name;
+}
+
 export async function setAvatar(userId, avatar) {
   if (!validAvatar(avatar)) throw new ValidationError("choose an icon, one emoji, or a PNG, JPEG or WebP picture under 16 KB");
   await asSystem((db) => db.query("UPDATE users SET avatar = $2 WHERE id = $1", [userId, avatar]));
