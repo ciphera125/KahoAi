@@ -88,6 +88,11 @@ class ConnectionLimiter:
         self._concurrent += 1
         return None
 
+    @property
+    def live(self) -> int:
+        """How many accepted connections have not been released."""
+        return self._concurrent
+
     def release(self) -> None:
         """Call exactly once for every try_accept() that returned None."""
         self._concurrent = max(0, self._concurrent - 1)

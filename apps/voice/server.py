@@ -283,6 +283,12 @@ async def healthz():
     return {"ok": True}
 
 
+@app.get("/busy")
+async def busy():
+    """How many calls are live, so a redeploy can wait. The proxy does not publish this path."""
+    return {"calls": ws_limiter().live}
+
+
 @app.api_route("/transfer", methods=["GET", "POST"])
 async def transfer(request: Request, token: str | None = Query(None)):
     """Plivo fetches this after a transfer request and dials the human."""

@@ -30,3 +30,64 @@ jobs:
       - name: Test
         working-directory: apps/voice
         run: pytest
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kaho_studio_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/kaho_studio_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - working-directory: backend
+        run: npm ci && npm run lint && npm test
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Studio
+        working-directory: frontend
+        run: npm ci && npm test && npm run build
+      - name: Admin site
+        working-directory: admin
+        run: npm ci && npm run build
+
+  # The live websites follow main, and only after every test job passed.
+  sites:
+    needs: [test, backend, web]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Build and upload
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is not set, so the websites were not updated"; exit 0
+          fi
+          (cd frontend && npm ci && npm run build && npx -y wrangler@4.173.1 pages deploy dist --project-name kaho-studio --branch main)
+          (cd frontend && npm ci)
+          (cd admin && npm ci && npm run build && npx -y wrangler@4.173.1 pages deploy dist --project-name kaho-admin --branch main)
+
