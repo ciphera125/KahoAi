@@ -12,6 +12,26 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-13. **Newest, read first: work on `dev`; merging `dev` into `main` publishes everything.** This replaces the "Redeploy today" and
+"a git push does not update them" lines below.
+
+- **Publish:** `git checkout main && git merge dev && git push origin main && git checkout dev`. Allow 10-15 minutes. Pushing `dev` changes nothing live.
+- **CI** (`.github/workflows/ci.yml`): jobs `test` (phone server), `backend`, `web`; on `main` then `sites` uploads Studio and admin to Cloudflare Pages
+  (GitHub secrets `CLOUDFLARE_API_TOKEN`, Pages Edit only, about one year from 2026-12-12, and `CLOUDFLARE_ACCOUNT_ID`). `sites` is green even with no
+  token: it only warns.
+- **Server:** `deploy/autodeploy.sh`, run every 5 minutes by the `kaho-autodeploy` systemd timer: deploys the newest `main` only if the three test jobs
+  passed, waits while a call is live (`/busy`, not published by the proxy), never touches the server's env files. Log:
+  `journalctl -u kaho-autodeploy.service`. It reads the public repo anonymously: **if the repo goes private it needs a read-only deploy key.** No
+  rollback: revert on `main`. A commit whose containers come up unhealthy is still marked deployed, so check after publishing.
+- **Proven 2026-12-12:** the server updated itself to `ca72a54`, and a re-run uploaded both sites.
+- **Local `dev` uses its own empty database** (`kaho_dev`, local Postgres) with Supabase storage blank. Live settings are backed up in `.env.live` and
+  `backend/.env.live` (ignored by git). Database migrations reach the live database only when the server deploys.
+- **SSH** works only from the owner's usual address; a VPN or private relay makes it time out.
+- **Open:** real phone call on the server (inbound and outbound), sign-in on the live sites; repo is still public and anyone who can push to `main`
+  runs code on the server (reasoned, not attacked); the rest of the list below.
+
+Previous header follows.
+
 Last updated: 2026-12-12 (evening). **Newest, read first: the product is DEPLOYED and live.** It replaces the "server not created" lines below.
 
 - **Live:** `app.kahoai.in` (Studio) and `admin.kahoai.in` on Cloudflare Pages (`kaho-studio`, `kaho-admin`, direct upload: **a git push does not update
@@ -2813,4 +2833,10 @@ single cause found); ask which page, then profile it.
   rotation), images built on the server, env files created there, DNS records, certificates, two Pages projects, Google sign-in addresses, Plivo switch.
 - **Checked:** health and HTTPS on all four addresses, a reboot, a signed imitation inbound webhook, outside port/TLS/webhook/sign-in tests.
 - Plivo had been holding an outdated webhook secret, so inbound calls were probably being refused before the switch.
+
+## Session 2026-12-12 (end): `dev` branch and automatic publishing
+
+- Built test-first (`apps/voice/tests/test_autodeploy.py`, 7 red then green; voice suite 1099 passed): `/busy`, the server's update script and timer,
+  CI jobs for backend and websites, the website upload job. CI needed Supabase's roles and an empty `backend/.env` for the backend tests.
+- Owner created the Cloudflare token and the two GitHub secrets. Mac's local services restarted on the `kaho_dev` database.
 
