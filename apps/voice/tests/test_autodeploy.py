@@ -1,5 +1,6 @@
-"""The server updates itself from `main`: only a commit whose tests passed, never during a call,
-never touching the server's own env files. The script is run for real; git remote, CI and docker are stand-ins."""
+"""The server updates itself from `main`: only a commit whose tests passed, never during a
+call, never touching its own env files. The script is run for real; the git remote, CI and docker
+are stand-ins."""
 import json
 import os
 import subprocess
