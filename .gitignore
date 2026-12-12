@@ -38,3 +38,6 @@ recordings/
 
 # Local admin data (prompts saved per number)
 data/
+
+# Cloudflare upload tool cache
+.wrangler/

@@ -297,10 +297,17 @@ bucket (`SUPABASE_RECORDINGS_BUCKET`, now `kaho-customer-records`): `call-record
 (`archiveAdmin.js`; no password, hash, session, setup code or IP). `scripts/move_storage.mjs` copies to new buckets (never deletes),
 `scripts/verify_storage.mjs` checks both against the database.
 
+## Sign-in (2026-12-12)
+
+Email and password, or "Continue with Google" (`backend/src/services/googleAuth.js`; `GOOGLE_CLIENT_ID`/`SECRET` in
+`backend/.env`). A verified Google e-mail that matches a password account links to it and ENDS that password, its sessions
+and remembered browsers, because sign-up does not verify e-mail. Accounts without a password set one in the profile.
+Cloud recordings and their transcripts are deleted after `RECORDING_RETENTION_DAYS` (`recordingRetentionRunner.js`).
+
 ## Plans, minutes and the admin site (2026-11-15)
 
-**No plan, no Studio.** An organization with no active plan sees only the rate card (`ChoosePlan.jsx`); every other
-`/api` route answers 402 with a `subscription_*` code (`middleware/billing.js`). Choosing a plan is not paying for it: a
+**No plan, look but do not change.** An organization with no active plan can open every page, but every change is refused
+with 402 and a `subscription_*` code (`middleware/billing.js`), calls are blocked, and the rate card opens (`/plans`). Choosing a plan is not paying for it: a
 plan starts when an admin confirms payment (no payment gateway is connected, so a top-up is a *request* until an admin
 confirms it; `SUBSCRIPTION_AUTO_ACTIVATE` skips that for trials). Organizations that existed before migration 028 are
 `unmetered` (active, no limit) until an admin assigns a plan: nothing that worked stopped.

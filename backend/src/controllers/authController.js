@@ -94,8 +94,8 @@ export async function signIn(req, res) {
 export async function changePassword(req, res) {
   if (req.user.support) throw forbidden("a password cannot be changed while Kaho support is signed in as you");
   await User.changePassword(req.user.id, req.body?.current, req.body?.new);
-  await note(req, "account", `${req.user.name} changed their password`, "dashboard");
-  await signedIn(req, res, req.user);
+  await note(req, "account", `${req.user.name} ${req.user.has_password ? "changed their" : "set a"} password`, "dashboard");
+  await signedIn(req, res, { ...req.user, has_password: true });
 }
 
 export async function signOut(req, res) {

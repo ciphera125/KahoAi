@@ -38,13 +38,14 @@ const asToken = (raw) => (typeof raw === "string" && raw.length > 0 && raw.lengt
 const words = (raw) => String(raw ?? "").split(/\s+/).filter(Boolean).join(" ");
 
 // The person, and their role in the organization `m` (a membership) is for.
-const USER_COLS = `u.id, u.name, u.email, u.company, m.role, u.created_at, u.seen_at, u.avatar, m.org_id, o.name AS org_name`;
+const USER_COLS = `u.id, u.name, u.email, u.company, m.role, u.created_at, u.seen_at, u.avatar, u.has_password, m.org_id, o.name AS org_name`;
 export const MAX_ORGS = 20;
 
 export function publicUser(u) {
   const iso = (d) => (d ? new Date(d).toISOString() : null);
   return { id: u.id, name: u.name, email: u.email, company: u.company, role: u.role, org_id: u.org_id,
     org_name: u.org_name, created_at: iso(u.created_at), seen_at: iso(u.seen_at), avatar: u.avatar ?? null,
+    has_password: u.has_password,
     permissions: permissionsOf(u.role) };
 }
 
@@ -100,6 +101,7 @@ async function createAccount(db, { name, email, organization, invite, salt, hash
   const id = `u_${hexId()}`;
   await db.query(`INSERT INTO users (id, name, email, company, role, salt, hash, org_id, google_sub) VALUES ($1, $2, $3, '', $4, $5, $6, $7, $8)`,
     [id, name, email, role, salt, hash, orgId, googleSub]);
+  if (googleSub) await db.query("UPDATE users SET has_password = false WHERE id = $1", [id]);
   // The membership is made by a trigger from users.role; the code's own role replaces the default one.
   if (inviteRole) await db.query("UPDATE memberships SET role = $3 WHERE user_id = $1 AND org_id = $2", [id, orgId, inviteRole]);
   const { rows } = await db.query(`SELECT ${USER_COLS} FROM users u JOIN memberships m ON m.user_id = u.id AND m.org_id = u.org_id
@@ -129,16 +131,19 @@ export async function googleAccount({ sub, email, name, organization = "", invit
       if (known.disabled_at) throw new GoogleRefusal("disabled");
       return { user: publicUser(known), created: false };
     }
-    // The same person with a password: Google has verified this e-mail (owner, 2026-12-12), so link the two. Their
-    // password keeps working; every other session is signed out, so whoever held the account before must sign in again.
+    // The same person with a password: Google has verified this e-mail (owner, 2026-12-12), so link the two. Sign-up never
+    // verified the address, so whoever set the password may not be this person: the password, every session and every
+    // remembered browser end here. They can set a new password once signed in.
     const { rows: [mine] } = await db.query(`SELECT ${USER_COLS}, u.disabled_at, u.google_sub FROM users u JOIN memberships m ON m.user_id = u.id
       JOIN organizations o ON o.id = m.org_id WHERE u.email = $1 ORDER BY (m.org_id = u.org_id) DESC, m.created_at LIMIT 1`, [email]);
     if (mine) {
       if (mine.disabled_at) throw new GoogleRefusal("disabled");
       if (mine.google_sub) throw new GoogleRefusal("exists"); // already linked to a different Google account
       await db.query("UPDATE users SET google_sub = $1 WHERE id = $2 AND google_sub IS NULL", [sub, mine.id]);
+      await db.query("UPDATE users SET hash = $1, has_password = false WHERE id = $2", [randomBytes(32).toString("hex"), mine.id]);
       await db.query("DELETE FROM sessions WHERE user_id = $1", [mine.id]);
-      return { user: publicUser(mine), created: false };
+      await db.query("DELETE FROM devices WHERE user_id = $1", [mine.id]);
+      return { user: publicUser({ ...mine, has_password: false }), created: false };
     }
     // No password: a random value in the hash column, which no scrypt output will ever equal.
     const user = await createAccount(db, { name, email, invite: invite || null, googleSub: sub,
@@ -155,7 +160,7 @@ export async function checkPassword(email, password, device, ip) {
   device = asToken(device);
   return asSystem(async (db) => {
     // Lands on the organization used last (users.org_id), or any other they are still in.
-    const { rows } = await db.query(`SELECT u.id, u.name, u.email, u.company, u.created_at, u.seen_at, u.salt, u.hash, u.disabled_at,
+    const { rows } = await db.query(`SELECT u.id, u.name, u.email, u.company, u.created_at, u.seen_at, u.salt, u.hash, u.disabled_at, u.has_password,
         m.role, m.org_id, o.name AS org_name
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.org_id
       WHERE u.email = $1 ORDER BY (m.org_id = u.org_id) DESC, m.created_at LIMIT 1`, [email]);
@@ -190,13 +195,14 @@ export async function changePassword(userId, current, next) {
   if (next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) {
     throw new ValidationError(`the new password must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters`);
   }
-  const { rows: [user] } = await systemQuery("SELECT salt, hash FROM users WHERE id = $1", [userId]);
+  const { rows: [user] } = await systemQuery("SELECT salt, hash, has_password FROM users WHERE id = $1", [userId]);
   const attempt = user && await scryptHashAsync(String(current ?? "").slice(0, MAX_PASSWORD), Buffer.from(user.salt, "hex"));
-  if (!user || !safeEqual(attempt, user.hash)) throw new AuthError("Your current password is not right.");
+  // With no password there is nothing to ask for: the session (from Google) is the proof.
+  if (!user || (user.has_password && !safeEqual(attempt, user.hash))) throw new AuthError("Your current password is not right.");
   const salt = randomBytes(16);
   const hash = await scryptHashAsync(next, salt);
   await asSystem(async (db) => {
-    await db.query("UPDATE users SET salt = $1, hash = $2 WHERE id = $3", [salt.toString("hex"), hash, userId]);
+    await db.query("UPDATE users SET salt = $1, hash = $2, has_password = true WHERE id = $3", [salt.toString("hex"), hash, userId]);
     await db.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
   });
 }

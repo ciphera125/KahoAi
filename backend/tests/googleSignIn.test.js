@@ -113,7 +113,7 @@ describe("Continue with Google", () => {
 
   // Owner, 2026-12-12: someone who signed up with a password and later presses "Continue with Google" with the same
   // verified e-mail is the same person; refusing them was a bug. Google's verified e-mail is the proof.
-  it("signs an existing password account in with Google and links it, keeping the password working", async () => {
+  it("signs an existing password account in with Google and links it, ending the password set before", async () => {
     const o = await owner({ email: "meera@gmail.com" });
     const old = browser();
     await old.post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" });
@@ -123,7 +123,7 @@ describe("Continue with Google", () => {
     expect((await b.get("/api/me")).body).toMatchObject({ email: "meera@gmail.com", org_id: o.user.org_id });
     expect((await db.query("SELECT count(*)::int AS n FROM users")).rows[0].n).toBe(1);
     expect((await db.query("SELECT google_sub FROM users")).rows[0].google_sub).toBe("109876543210987654321");
-    expect((await browser().post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" })).status).toBe(200);
+    expect((await browser().post("/api/auth/login").send({ email: "meera@gmail.com", password: "correct horse" })).status).toBe(401);
     expect((await old.get("/api/me")).status).toBe(401); // linking signs every other session out
     const again = browser();
     expect((await googleSignIn(again)).r.headers.location).toBe(`${STUDIO}/`); // next time it is matched by Google's id

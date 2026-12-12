@@ -12,6 +12,20 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-12 (evening). **Newest, read first: the product is DEPLOYED and live.** It replaces the "server not created" lines below.
+
+- **Live:** `app.kahoai.in` (Studio) and `admin.kahoai.in` on Cloudflare Pages (`kaho-studio`, `kaho-admin`, direct upload: **a git push does not update
+  them**); `api.kahoai.in` and `voice.kahoai.in` on one AWS server in Mumbai (Docker Compose: backend, voice, Caddy). Database: the same Supabase as local.
+- **Plivo now points at `voice.kahoai.in`** (answer and hang-up, `?token=`). The Mac is no longer needed for calls.
+- **Not yet proven:** no real phone call on the server, no real sign-in on the live sites, Google sign-in not tried there.
+- **Server details, cost, security findings:** in `~/.kaho/deployment-notes.md` on the owner's Mac, **not here, because this repository is public**.
+- **Open:** real inbound + outbound test call, then watch memory; Cloudflare Access on `admin`; disk/memory alert script, `deploy.sh`, `REDEPLOY.md`,
+  encrypted env backup, 24-hour cost check; raise the AWS budget alert to $16 (owner); `docs/DEPLOYMENT.md` says `?secret=` where the code needs `?token=`;
+  the CLAUDE.md dashboard link still says ngrok. Redeploy today = copy the code over SSH and `docker compose up -d --build`; for a website, build and
+  `wrangler pages deploy dist --project-name kaho-studio|kaho-admin --branch main`.
+
+Previous header follows.
+
 Last updated: 2026-12-12 (night). **Newest, read first: recordings, Live calls, Google linking, the profile popup, the plan popup, Knowledge editing, the
 system check and the first-sign-up tour are all built and pushed (`c96309f`).** Session log entry "2026-12-12" has the detail. Short version:
 
@@ -2790,3 +2804,13 @@ Google link with another `sub` or a switched-off account. Reasoned only: pre-reg
 **Not done / to check:** why the call stalls after a graceful `end_call` (above); CI; a fresh real call to confirm Listen and Live; model-based knowledge search;
 speech and voice providers are not part of the system check; Razorpay; AWS server. The owner asked about general UI lag: nothing measured or changed (no
 single cause found); ask which page, then profile it.
+
+## Session 2026-12-12 (later): fixes, then deployment to AWS Mumbai and Cloudflare
+
+- **Fix (test first):** linking Google to a password account now ends that password, its sessions and remembered browsers; accounts without a password can
+  set one (`users.has_password`, migration 035, already applied to the live database; Profile says "Set a password").
+- **Deployed:** IAM deploy user with MFA, one arm64 server with an Elastic IP, hardening (key-only SSH, firewall, fail2ban, swap, auto updates, log
+  rotation), images built on the server, env files created there, DNS records, certificates, two Pages projects, Google sign-in addresses, Plivo switch.
+- **Checked:** health and HTTPS on all four addresses, a reboot, a signed imitation inbound webhook, outside port/TLS/webhook/sign-in tests.
+- Plivo had been holding an outdated webhook secret, so inbound calls were probably being refused before the switch.
+

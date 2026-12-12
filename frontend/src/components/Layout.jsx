@@ -13,6 +13,7 @@ import Tour from "./Tour.jsx";
 import { PLANS_EVENT, shouldShowFirstLoginPlans } from "../planPrompt.js";
 import { markTourSeen, shouldAutoStartTour } from "../tour.js";
 import { ago, Avatar, ErrorBoundary, Icon, initials, Modal, PasswordInput, useToast } from "../ui.jsx";
+import { passwordForm } from "../profilePassword.js";
 import { startPolling } from "../poll.js";
 import { minutesBadge } from "../billing.js";
 import { readTheme, toggleTheme } from "../theme.js";
@@ -393,8 +394,9 @@ function Profile({ onClose }) {
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
   const saveName = async () => { setSavingName(true); await save({ name: tidy }, "Name saved."); setSavingName(false); };
+  const pw = passwordForm(me, cur, next);
   const changePassword = async () => {
-    try { await post("/api/auth/password", { current: cur, new: next }); await refresh(); toast("Password changed."); setChanging(false); setCur(""); setNext(""); }
+    try { await post("/api/auth/password", pw.body); await refresh(); toast(pw.done); setChanging(false); setCur(""); setNext(""); }
     catch (e) { toast(e.message, true); }
   };
   return (
@@ -424,13 +426,13 @@ function Profile({ onClose }) {
       </div>
       {changing ? (
         <div className="card">
-          <div className="field"><label className="f">Current password</label><PasswordInput value={cur} onChange={(e) => setCur(e.target.value)} /></div>
+          {pw.needsCurrent && <div className="field"><label className="f">Current password</label><PasswordInput value={cur} onChange={(e) => setCur(e.target.value)} /></div>}
           <div className="field"><label className="f">New password</label><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} placeholder="At least 8 characters" /></div>
-          <div className="actions"><button className="primary" onClick={changePassword} disabled={!cur || next.length < 8}>Change password</button><button className="ghost" onClick={() => setChanging(false)}>Cancel</button></div>
+          <div className="actions"><button className="primary" onClick={changePassword} disabled={!pw.ready}>{pw.title}</button><button className="ghost" onClick={() => setChanging(false)}>Cancel</button></div>
         </div>
       ) : (
         <div className="actions">
-          <button type="button" className="ghost" onClick={() => setChanging(true)}><Icon name="shield" />Change password</button>
+          <button type="button" className="ghost" onClick={() => setChanging(true)}><Icon name="shield" />{pw.title}</button>
           <span className="grow" />
           <button type="button" className="danger" onClick={onSignOut}><Icon name="out" />Sign out</button>
         </div>
