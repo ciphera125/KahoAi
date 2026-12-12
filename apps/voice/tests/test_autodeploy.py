@@ -63,7 +63,7 @@ def test_a_passed_commit_is_copied_and_started_keeping_the_env_files(box):
     assert done.returncode == 0, done.stderr
     assert (app / "backend/new.js").read_text() == "new"
     assert (app / "deploy/.env.backend").read_text() == "SERVER_ONLY"
-    assert " up -d" in docker
+    assert " up -d\n" in docker
 
 
 @pytest.mark.parametrize("kw", [{"conclusion": "failure"}, {"jobs": ("test",)}, {"jobs": ()}])
@@ -83,4 +83,4 @@ def test_a_live_call_is_never_cut_off(box):
 def test_the_same_commit_is_not_deployed_twice(box):
     box()
     _, docker, _ = box()
-    assert docker.count(" up -d") == 1
+    assert docker.count(" up -d\n") == 1

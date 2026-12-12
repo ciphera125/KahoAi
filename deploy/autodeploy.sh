@@ -22,6 +22,7 @@ sys.exit(0 if all(runs.get(n) == "success" for n in ("test", "backend", "web")) 
 ' || { echo "$new: tests not passed (yet)"; exit 0; }
 
 git -C "$SRC" reset -q --hard "$new"
+proxy=$(cat "$APP/deploy/Caddyfile" 2>/dev/null || true)
 for part in backend apps/voice deploy; do
   mkdir -p "$APP/$part"
   rsync -a --delete --exclude node_modules --exclude '.env*' "$SRC/$part/" "$APP/$part/"
@@ -40,7 +41,8 @@ case "$calls" in
 esac
 
 dc up -d
-dc up -d --force-recreate caddy
+# The proxy only reads its file when it starts.
+[ "$proxy" = "$(cat deploy/Caddyfile)" ] || dc up -d --force-recreate caddy
 for _ in $(seq 1 "$TRIES"); do
   [ "$(dc ps --format '{{.Health}}' | grep -c '^healthy')" -ge 2 ] && break
   sleep 10
