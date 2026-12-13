@@ -13,7 +13,8 @@ export async function note(req, kind, text, view, ref = null) {
   }
   // The audit record is separate, so one failing never hides the other.
   try {
-    await Audit.record(req.user.org_id, { actor, role: req.user?.role, action: kind, detail: text, ref });
+    await Audit.record(req.user.org_id, { actor, role: req.user?.role, action: kind, detail: text, ref,
+      userId: req.user?.id });
   } catch (err) {
     logger.warn({ err: err.message }, "could not write the audit log");
   }

@@ -8,9 +8,11 @@ import { day } from "../utils/days.js";
 export const PAGE_SIZES = [10, 25, 50];
 const clean = (text, n) => String(text ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, n);
 
-export async function record(orgId, { actor, role, action, detail, ref = null }) {
-  await inOrg(orgId, (db) => db.query("INSERT INTO audit_log (org_id, actor, role, action, detail, ref) VALUES ($1, $2, $3, $4, $5, $6)",
-    [orgId, clean(actor, 80) || "unknown", clean(role, 20) || "unknown", clean(action, 20), clean(detail, 300), ref ? clean(ref, 80) : null]));
+export async function record(orgId, { actor, role, action, detail, ref = null, userId = null }) {
+  await inOrg(orgId, (db) => db.query(`INSERT INTO audit_log (org_id, actor, role, action, detail, ref, user_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [orgId, clean(actor, 80) || "unknown", clean(role, 20) || "unknown", clean(action, 20), clean(detail, 300),
+      ref ? clean(ref, 80) : null, typeof userId === "string" && userId ? userId.slice(0, 40) : null]));
 }
 
 const like = (q) => `%${String(q).replace(/[\\%_]/g, "\\$&")}%`;

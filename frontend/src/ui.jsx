@@ -44,12 +44,20 @@ const PATHS = {
   person: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z",
   chart: "M3 3v18h18M8 17v-5M13 17V8M18 17v-9",
+  // A heartbeat, for watching what people do, and a bug for what broke.
+  pulse: "M3 12h4l2.5-7 4 14 2.5-7h5",
+  bug: "M8 7a4 4 0 0 1 8 0M8 7h8v6a4 4 0 0 1-8 0zM3 10h5M16 10h5M4 17l4-2M20 17l-4-2M12 3V1",
 };
-export const Icon = ({ name, ...rest }) => (
-  <svg className="i" viewBox="0 0 24 24" aria-hidden="true" {...rest}>
-    {PATHS[name].split("M").filter(Boolean).map((d, i) => <path key={i} d={"M" + d} />)}
-  </svg>
-);
+export const Icon = ({ name, ...rest }) => {
+  // An unknown name used to throw, which blanked the whole page. Nothing is worth that.
+  const shape = PATHS[name];
+  if (!shape) return <svg className="i" viewBox="0 0 24 24" aria-hidden="true" {...rest} />;
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true" {...rest}>
+      {shape.split("M").filter(Boolean).map((d, i) => <path key={i} d={"M" + d} />)}
+    </svg>
+  );
+};
 
 /** A small "i": hover, focus or tap it to read what the thing next to it does, in plain words. */
 export function Info({ text, label = "What is this?" }) {

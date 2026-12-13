@@ -58,7 +58,9 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const file = at(`who-changed-what/${org}/`);
     expect(file.path).toBe(`who-changed-what/${org}/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}.csv`);
     expect(file.type).toMatch(/^text\/csv/);
-    expect(table(file)[0]).toMatchObject({ Who: "Asha Rao", "Their role": "admin", "What kind of change": "agent", "What happened": expect.stringMatching(/Created the agent Ria/) });
+    // Signing up is recorded too, so the agent she created is a row in the file, not its first row.
+    const made = table(file).find((row) => /Created the agent Ria/.test(row["What happened"]));
+    expect(made).toMatchObject({ Who: "Asha Rao", "Their role": "admin", "What kind of change": "agent" });
     expect(file.auth).toBeUndefined; // the key is sent, never filed (checked below)
   });
 

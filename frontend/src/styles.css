@@ -1063,3 +1063,6 @@ select.period { width: 150px; }
 .voice-pick { display: flex; gap: 8px; align-items: center; }
 .voice-pick select { flex: 1; }
 .voice-pick button { white-space: nowrap; }
+
+/* The row an admin is looking at in "What people do". */
+tr.picked > td { background: var(--row-hover, rgba(127, 127, 127, 0.08)); }

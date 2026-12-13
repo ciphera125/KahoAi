@@ -8,6 +8,7 @@ import Overview from "./pages/Overview.jsx";
 import Orgs from "./pages/Orgs.jsx";
 import OrgDetail from "./pages/OrgDetail.jsx";
 import People from "./pages/People.jsx";
+import Activity from "./pages/Activity.jsx";
 import Requests from "./pages/Requests.jsx";
 import Topups from "./pages/Topups.jsx";
 import Plans from "./pages/Plans.jsx";
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/orgs" element={<Orgs />} />
         <Route path="/orgs/:orgId" element={<OrgDetail />} />
         <Route path="/people" element={<People />} />
+        <Route path="/activity" element={<Activity />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/topups" element={<Topups />} />
         <Route path="/plans" element={<Plans />} />

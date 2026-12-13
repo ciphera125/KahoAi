@@ -155,5 +155,19 @@ export async function impersonate(req, res) {
   res.json(out);
 }
 
+export async function activity(req, res) {
+  res.json(await AdminOps.activityPage({ page: req.query.page, perPage: req.query.per_page,
+    q: req.query.q, userId: req.query.user_id, orgId: req.query.org_id }));
+}
+
+export async function activityErrors(req, res) {
+  res.json(await AdminOps.errorsPage({ page: req.query.page, perPage: req.query.per_page,
+    q: req.query.q, orgId: req.query.org_id, level: req.query.level }));
+}
+
+export async function activityPeople(req, res) {
+  res.json(await AdminOps.peopleActivity({ page: req.query.page, perPage: req.query.per_page, q: req.query.q }));
+}
+
 export async function audit(req, res) { res.json(await AdminOps.auditPage({ page: req.query.page, perPage: req.query.per_page })); }
 export async function health(_req, res) { res.json(await platformHealth()); }

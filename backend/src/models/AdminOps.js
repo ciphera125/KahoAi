@@ -317,6 +317,85 @@ export async function orgCalls(orgIdRaw, { page, perPage }) {
     started_at: iso(c.started_at), duration_secs: c.duration_secs })) };
 }
 
+// --- what the people on the platform do -------------------------------------
+//
+// One organization's own record is audit_log, shown to that organization. Kaho staff read the
+// same rows across every organization, joined to the person who wrote them, so one person's whole
+// history is in one place. It is shown exactly as it was recorded: an admin looking into a
+// complaint has to see what the caller or the customer actually typed.
+
+/** Everyone with a Studio account: when they joined, when they last signed in, how much they do. */
+export async function peopleActivity({ page, perPage, q }) {
+  const size = sizeOf(perPage);
+  const n = pageNumber(page);
+  const term = termOf(q) ? like(termOf(q)) : null;
+  const where = `($1::text IS NULL OR u.name ILIKE $1 OR u.email ILIKE $1 OR o.name ILIKE $1)`;
+  const total = (await systemQuery(`SELECT count(*)::int AS n FROM users u
+    LEFT JOIN organizations o ON o.id = u.org_id WHERE ${where}`, [term])).rows[0].n;
+  const { rows } = await systemQuery(`SELECT u.id, u.name, u.email, u.role, u.org_id, u.created_at,
+      u.last_login_at, u.seen_at, u.disabled_at, o.name AS org_name,
+      (SELECT count(*)::int FROM audit_log a WHERE a.user_id = u.id) AS actions,
+      (SELECT max(a.at) FROM audit_log a WHERE a.user_id = u.id) AS last_action_at
+    FROM users u LEFT JOIN organizations o ON o.id = u.org_id
+    WHERE ${where} ORDER BY coalesce(u.last_login_at, u.created_at) DESC, u.id
+    LIMIT ${size} OFFSET ${(n - 1) * size}`, [term]);
+  return { total, page: n, per_page: size, people: rows.map((r) => ({
+    id: r.id, name: r.name, email: r.email, role: r.role, org_id: r.org_id, org_name: r.org_name,
+    created_at: iso(r.created_at), last_login_at: iso(r.last_login_at), seen_at: iso(r.seen_at),
+    disabled: Boolean(r.disabled_at), actions: r.actions, last_action_at: iso(r.last_action_at) })) };
+}
+
+/** Everything people have done, newest first, across every organization. */
+export async function activityPage({ page, perPage, q, userId = null, orgId = null }) {
+  const size = sizeOf(perPage);
+  const n = pageNumber(page);
+  const term = termOf(q) ? like(termOf(q)) : null;
+  const person = USER.test(String(userId ?? "")) ? userId : null;
+  const org = ORG.test(String(orgId ?? "")) ? orgId : null;
+  // A user id or an organization id that is not one is treated as no filter at all rather than
+  // as an error: this is a read-only screen, and an empty list would look like "they did nothing".
+  const where = `($1::text IS NULL OR a.user_id = $1)
+    AND ($2::text IS NULL OR a.org_id = $2)
+    AND ($3::text IS NULL OR a.detail ILIKE $3 OR a.actor ILIKE $3 OR a.action ILIKE $3
+         OR u.email ILIKE $3 OR o.name ILIKE $3)`;
+  const args = [person, org, term];
+  const total = (await systemQuery(`SELECT count(*)::int AS n FROM audit_log a
+    LEFT JOIN users u ON u.id = a.user_id LEFT JOIN organizations o ON o.id = a.org_id
+    WHERE ${where}`, args)).rows[0].n;
+  const { rows } = await systemQuery(`SELECT a.id, a.at, a.action, a.detail, a.ref, a.actor, a.role,
+      a.org_id, a.user_id, u.name AS user_name, u.email AS user_email, o.name AS org_name
+    FROM audit_log a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN organizations o ON o.id = a.org_id
+    WHERE ${where} ORDER BY a.at DESC, a.id DESC LIMIT ${size} OFFSET ${(n - 1) * size}`, args);
+  return { total, page: n, per_page: size, entries: rows.map((r) => ({
+    id: Number(r.id), at: iso(r.at), action: r.action, detail: r.detail, ref: r.ref,
+    org_id: r.org_id, org_name: r.org_name, role: r.role, user_id: r.user_id,
+    // Before 2026-12-13 a row kept only the name the person had then, and no id.
+    user_name: r.user_name ?? r.actor, user_email: r.user_email ?? null })) };
+}
+
+/** Every organization's errors in one list: what broke, where, and on which call. */
+export async function errorsPage({ page, perPage, q, orgId = null, level = null }) {
+  const size = sizeOf(perPage);
+  const n = pageNumber(page);
+  const term = termOf(q) ? like(termOf(q)) : null;
+  const org = ORG.test(String(orgId ?? "")) ? orgId : null;
+  const only = ["error", "warn", "info"].includes(String(level)) ? level : null;
+  const where = `($1::text IS NULL OR e.org_id = $1)
+    AND ($2::text IS NULL OR e.level = $2)
+    AND ($3::text IS NULL OR e.message ILIKE $3 OR e.source ILIKE $3 OR e.call_id ILIKE $3 OR o.name ILIKE $3)`;
+  const args = [org, only, term];
+  const total = (await systemQuery(`SELECT count(*)::int AS n FROM error_logs e
+    LEFT JOIN organizations o ON o.id = e.org_id WHERE ${where}`, args)).rows[0].n;
+  const { rows } = await systemQuery(`SELECT e.id, e.at, e.level, e.source, e.message, e.call_id,
+      e.org_id, e.acknowledged_at, e.acknowledged_by, o.name AS org_name
+    FROM error_logs e LEFT JOIN organizations o ON o.id = e.org_id
+    WHERE ${where} ORDER BY e.at DESC, e.id DESC LIMIT ${size} OFFSET ${(n - 1) * size}`, args);
+  return { total, page: n, per_page: size, entries: rows.map((r) => ({
+    id: Number(r.id), at: iso(r.at), level: r.level, source: r.source, message: r.message,
+    call_id: r.call_id, org_id: r.org_id, org_name: r.org_name,
+    acknowledged_at: iso(r.acknowledged_at), acknowledged_by: r.acknowledged_by })) };
+}
+
 export async function auditPage({ page, perPage }) {
   const size = sizeOf(perPage);
   const n = pageNumber(page);

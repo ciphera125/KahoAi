@@ -17,8 +17,11 @@ async function startSessionCookies(req, res, user) {
   }
 }
 
-async function signedIn(req, res, user) {
+async function signedIn(req, res, user, how = "signed in") {
   await startSessionCookies(req, res, user);
+  // Never let the record stop someone getting in.
+  await Audit.record(user.org_id, { actor: user.name, role: user.role, action: "account",
+    detail: `${user.name} ${how}`, userId: user.id }).catch(() => {});
   res.json(user);
 }
 
@@ -51,6 +54,9 @@ export async function googleCallback(req, res) {
       await Activity.add(user.org_id, "account", user.role === "admin" ? `${user.name} created ${user.org_name} with Google`
         : `${user.name} joined ${user.org_name} as ${roleLabel(user.role)} with Google`, { view: "team", actor: user.name }).catch(() => {});
     }
+    await Audit.record(user.org_id, { actor: user.name, role: user.role, action: "account", userId: user.id,
+      detail: `${user.name} ${created ? `signed up with Google and joined ${user.org_name}` : "signed in with Google"}`,
+    }).catch(() => {});
     await startSessionCookies(req, res, user);
     res.redirect(302, `${studio()}/`);
   } catch (err) {
@@ -82,7 +88,8 @@ export async function signUp(req, res) {
   const user = await User.signUp(req.body ?? {});
   await Activity.add(user.org_id, "account", user.role === "admin" ? `${user.name} created ${user.org_name}`
     : `${user.name} joined ${user.org_name} as ${roleLabel(user.role)}`, { view: "team", actor: user.name });
-  await signedIn(req, res, user);
+  await signedIn(req, res, user, user.role === "admin"
+    ? `signed up and created ${user.org_name}` : `signed up and joined ${user.org_name}`);
 }
 
 export async function signIn(req, res) {
@@ -95,7 +102,7 @@ export async function changePassword(req, res) {
   if (req.user.support) throw forbidden("a password cannot be changed while Kaho support is signed in as you");
   await User.changePassword(req.user.id, req.body?.current, req.body?.new);
   await note(req, "account", `${req.user.name} ${req.user.has_password ? "changed their" : "set a"} password`, "dashboard");
-  await signedIn(req, res, { ...req.user, has_password: true });
+  await signedIn(req, res, { ...req.user, has_password: true }, "signed in again after changing their password");
 }
 
 export async function signOut(req, res) {

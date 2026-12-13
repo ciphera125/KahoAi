@@ -19,7 +19,8 @@ describe("the audit log", () => {
     const org = (await db.query("SELECT id FROM organizations LIMIT 1")).rows[0].id;
     const { record } = await import("../src/models/Audit.js");
     for (let i = 0; i < 260; i++) await record(org, { actor: "A", role: "admin", action: "agent", detail: `change ${i}` });
-    expect((await b.get("/api/audit?per_page=10")).body.total).toBe(260);
+    // 260 changes, plus the row written when Asha signed up.
+    expect((await b.get("/api/audit?per_page=10")).body.total).toBe(261);
   });
 
   it("pages in tens, twenty-fives and fifties, newest first, and can be searched", async () => {
@@ -32,7 +33,7 @@ describe("the audit log", () => {
     expect(p1.entries[0].detail).toBe("change 29");
     expect((await b.get("/api/audit?per_page=7")).status).toBe(400);
     const asha = (await b.get("/api/audit?per_page=50&q=asha")).body;
-    expect(asha.total).toBe(15);
+    expect(asha.total).toBe(16);  // her 15 changes, and the row for signing up
     expect((await b.get("/api/audit?per_page=50&q=change%2029")).body.entries).toHaveLength(1);
   });
 
