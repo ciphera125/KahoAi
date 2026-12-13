@@ -58,7 +58,7 @@ export default function SignIn() {
             <input id="ad-email" type="email" value={f.email} onChange={set("email")} autoComplete="email" required /></div>
           <div className="field"><label className="f" htmlFor="ad-pass">Password</label>
             <PasswordInput id="ad-pass" value={f.password} onChange={set("password")} autoComplete={mode === "in" ? "current-password" : "new-password"}
-              placeholder={mode === "up" ? "At least 12 characters" : ""} required /></div>
+              placeholder={mode === "up" ? "At least 8 characters" : ""} required /></div>
           {mode === "up" && (
             <div className="field"><label className="f" htmlFor="ad-code">Setup code</label>
               <PasswordInput id="ad-code" value={f.code} onChange={set("code")} autoComplete="off" required />

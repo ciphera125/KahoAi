@@ -1065,4 +1065,16 @@ select.period { width: 150px; }
 .voice-pick button { white-space: nowrap; }
 
 /* The row an admin is looking at in "What people do". */
-tr.picked > td { background: var(--row-hover, rgba(127, 127, 127, 0.08)); }
+tr.picked > td { background: var(--hover); }
+
+/* Plans: nothing is lit until the person looks at or picks a card. */
+.plan-card.pickable { cursor: pointer; transition: border-color var(--base) var(--ease), background var(--base) var(--ease); }
+.plan-card.pickable:hover, .plan-card.pickable.picked { border-color: var(--accent); background: var(--accent-soft); }
+
+/* The tour moves beside what it is teaching and points at it. */
+.tour.pointing { transition: top .45s var(--ease), left .45s var(--ease); }
+.tour-points { margin: 0 0 var(--s4); padding-left: 18px; color: var(--text-2); font-size: 14px; line-height: 1.8; }
+.tour-arrow { position: absolute; left: -14px; width: 0; height: 0; margin-top: -10px; border: 10px solid transparent; border-left: 0; border-right: 14px solid var(--accent); animation: tour-nudge 1s ease-in-out infinite; }
+.tour-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-md); }
+@keyframes tour-nudge { 50% { transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .tour.pointing { transition: none; } .tour-arrow { animation: none; } }

@@ -22,6 +22,9 @@ async function http(url, options = {}) {
   }
 }
 
+// A test setup with no Storage keeps recordings in a folder and plays them from there: working, but said plainly.
+const ON_THIS_COMPUTER = "Test setup: recordings are kept on this computer, not in Supabase.";
+
 const CHECKS = [
   ["database", "Database", async () => {
     try {
@@ -54,6 +57,7 @@ const CHECKS = [
     return yes(`The Studio's own key was accepted and ${config.GROQ_MODEL_ID} is available. Calls use the phone server's key, which is its own setting.`);
   }],
   ["storage", "Storage (recordings and records)", async () => {
+    if (!recordingsConfigured() && config.RECORDINGS_LOCAL_DIR) return yes(ON_THIS_COMPUTER);
     if (!recordingsConfigured()) return no("Not set up: the Supabase settings are missing, so recordings and records stay only in the database.");
     const path = `health/probe-${Date.now()}.txt`;
     if (!(await putText(path, "ok"))) return no("Storage refused or did not answer a small test file, so recordings and records cannot be filed.");
@@ -63,6 +67,7 @@ const CHECKS = [
   // Writing a test file is not the same as a recording playing: a wrong bucket setting passed the check above
   // while every Listen button failed. So the newest real recording is asked for, the way the Studio asks.
   ["recordings", "Recordings playing back", async (orgId) => {
+    if (!recordingsConfigured() && config.RECORDINGS_LOCAL_DIR) return yes(ON_THIS_COMPUTER);
     if (!recordingsConfigured()) return no("Not set up: the storage settings are missing, so recordings cannot be played.");
     const path = orgId ? await Call.newestRecordingPath(orgId) : null;
     if (!path) return yes("No recordings yet to try.");

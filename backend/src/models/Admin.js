@@ -9,13 +9,13 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config/env.js";
 import { asSystem, systemQuery } from "../db/pool.js";
 import { hexId, safeEqual, scryptHashAsync, sha256, token } from "../utils/crypto.js";
-import { AuthError, forbidden, ValidationError } from "../utils/errors.js";
+import { AuthError, forbidden, NotFoundError, ValidationError } from "../utils/errors.js";
 
 export const SESSION_SECS = 8 * 3600;
 export const IDLE_SECS = 30 * 60;
 const TOUCH_SECS = 60;
 const MAX_SESSIONS = 5;
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 200;
 const LOCKOUTS = [
   { scope: "pair", max: 5, secs: 300 },    // one address from one place
@@ -42,6 +42,23 @@ export const signupOpen = () => typeof config.ADMIN_SIGNUP_CODE === "string" && 
 
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const shape = (a) => ({ id: a.id, email: a.email, name: a.name, created_at: iso(a.created_at), last_login_at: iso(a.last_login_at) });
+
+/** Another admin (or yourself) gets a new password, and is signed out everywhere. */
+export async function setPassword(id, password) {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
+    throw new ValidationError(`the password must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters`);
+  }
+  if (typeof id !== "string" || !/^ad_[0-9a-f]{12}$/.test(id)) throw new NotFoundError("admin");
+  const salt = randomBytes(16);
+  const hash = await scryptHashAsync(password, salt);
+  return asSystem(async (db) => {
+    const { rows: [admin] } = await db.query("UPDATE admins SET salt = $2, hash = $3 WHERE id = $1 RETURNING id, email, name",
+      [id, salt.toString("hex"), hash]);
+    if (!admin) throw new NotFoundError("admin");
+    await db.query("DELETE FROM admin_sessions WHERE admin_id = $1", [id]);
+    return admin;
+  });
+}
 
 /** One line in the admin record. Never fails what it records. */
 export async function audit(adminEmail, action, { orgId = null, target = null, detail = "", ip = null } = {}) {

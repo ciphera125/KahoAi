@@ -33,7 +33,7 @@ describe("an organization's own lists are paged on the server", () => {
     expect(r.total).toBeGreaterThanOrEqual(1);
     expect((await admin.get("/topups?org=nope")).status).toBe(404);
   });
-  it("recent calls, masked", async () => {
+  it("recent calls, numbers in full", async () => {
     const admin = await signedInAdmin(); const b = await org();
     for (let i = 0; i < 12; i++) {
       await db.query("INSERT INTO calls (call_id, org_id, peer, direction, status, started_at, duration_secs) VALUES ($1, $2, '+919876543210', 'outbound', 'answered', now() - make_interval(mins => $3), 30)",
@@ -41,7 +41,7 @@ describe("an organization's own lists are paged on the server", () => {
     }
     const r = (await admin.get(`/orgs/${b.user.org_id}/calls?page=2&per_page=10`)).body;
     expect(r.total).toBe(12); expect(r.calls).toHaveLength(2);
-    expect(JSON.stringify(r)).not.toContain("9876543210");
+    expect(r.calls[0].peer).toBe("+919876543210"); // owner, 2026-12-13: nothing masked for an admin
     expect((await admin.get("/orgs/org_zzzzzzzzzzzz/calls")).status).toBe(404);
   });
   it("need an admin", async () => {

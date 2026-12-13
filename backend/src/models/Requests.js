@@ -75,6 +75,11 @@ export async function decide(id, { action, response = "", adminEmail }) {
   });
 }
 
+/** Approving failed after the request was marked: put it back so it can be decided again. */
+export async function reopen(id) {
+  await asSystem((db) => db.query("UPDATE org_requests SET status = 'open', decided_at = NULL, decided_by = NULL, response = NULL WHERE id = $1", [id]));
+}
+
 /** Used when an admin puts an organization on a plan: a waiting plan change for that plan is done. */
 export async function closePlanChange(db, orgId, planId, adminEmail) {
   await db.query(`UPDATE org_requests SET status = 'done', decided_at = now(), decided_by = $3, response = 'Your plan was changed.'

@@ -117,7 +117,6 @@ export async function listOrgs({ q, status, page, perPage }) {
 }
 
 const requestShape = Requests.shape;
-const maskNumber = (n) => (n ? `XXXXXX${String(n).replace(/\D/g, "").slice(-4)}` : null);
 
 /** One organization, whole. */
 export async function orgDetail(id) {
@@ -148,7 +147,7 @@ export async function orgDetail(id) {
     ledger: ledger.rows.map((l) => ({ id: Number(l.id), at: iso(l.at), kind: l.kind, minutes: l.minutes, call_id: l.call_id, actor: l.actor, note: l.note })),
     topups: topups.rows.map((t) => ({ id: t.id, minutes: t.minutes, amount_paise: Number(t.amount_paise), rate_paise: t.rate_paise, status: t.status,
       reference: t.reference, note: t.note, created_at: iso(t.created_at), decided_at: iso(t.decided_at) })),
-    calls: calls.rows.map((c) => ({ call_id: c.call_id, peer: maskNumber(c.peer), direction: c.direction, status: c.status, started_at: iso(c.started_at), duration_secs: c.duration_secs })),
+    calls: calls.rows.map((c) => ({ call_id: c.call_id, peer: c.peer, direction: c.direction, status: c.status, started_at: iso(c.started_at), duration_secs: c.duration_secs })),
     counts: counts.rows[0],
     settings,
     requests: requests.rows.map((r) => ({ ...requestShape(r), plan_name: r.plan_name ?? null })),
@@ -204,19 +203,24 @@ export async function setUserDisabled(id, disabled) {
 }
 
 /** A one-time temporary password, shown once to the admin. Every session of that person ends. */
-export async function resetPassword(id) {
+export async function resetPassword(id, chosen) {
   const uid = userId(id);
-  const temporary = token(12);
+  const typed = chosen !== undefined && chosen !== null && chosen !== "";
+  if (typed && (typeof chosen !== "string" || chosen.length < 8 || chosen.length > 200)) {
+    throw new ValidationError("the new password must be 8 to 200 characters");
+  }
+  const temporary = typed ? chosen : token(12);
   const salt = randomBytes(16);
   const hash = await scryptHashAsync(temporary, salt);
   const out = await asSystem(async (db) => {
-    const { rows } = await db.query("UPDATE users SET salt = $2, hash = $3 WHERE id = $1 RETURNING id, name, email", [uid, salt.toString("hex"), hash]);
+    const { rows } = await db.query("UPDATE users SET salt = $2, hash = $3, has_password = true WHERE id = $1 RETURNING id, name, email", [uid, salt.toString("hex"), hash]);
     if (!rows[0]) throw new NotFoundError("person");
     await db.query("DELETE FROM sessions WHERE user_id = $1", [uid]);
     await db.query("DELETE FROM login_failures WHERE key LIKE $1", [`%${rows[0].email}%`]);
     return rows[0];
   });
-  return { id: out.id, name: out.name, email: out.email, temporary_password: temporary };
+  // A password the admin typed is not sent back; they know it.
+  return { id: out.id, name: out.name, email: out.email, ...(typed ? {} : { temporary_password: temporary }) };
 }
 
 /** A person's role in one organization. An organization always keeps at least one admin. */
@@ -304,7 +308,7 @@ export async function orgLedger(orgIdRaw, { page, perPage }) {
   return Billing.ledgerPage(org, { page, perPage });
 }
 
-/** One organization's calls, a page at a time, with the other party's number masked. */
+/** One organization's calls, a page at a time, with the other party's number in full (owner, 2026-12-13). */
 export async function orgCalls(orgIdRaw, { page, perPage }) {
   const org = orgId(orgIdRaw);
   if (!(await systemQuery("SELECT 1 FROM organizations WHERE id = $1", [org])).rowCount) throw new NotFoundError("organization");
@@ -313,7 +317,7 @@ export async function orgCalls(orgIdRaw, { page, perPage }) {
   const total = (await systemQuery("SELECT count(*)::int AS n FROM calls WHERE org_id = $1", [org])).rows[0].n;
   const { rows } = await systemQuery(`SELECT call_id, peer, direction, status, started_at, duration_secs FROM calls WHERE org_id = $1
     ORDER BY started_at DESC NULLS LAST, call_id LIMIT ${size} OFFSET ${(n - 1) * size}`, [org]);
-  return { total, page: n, per_page: size, calls: rows.map((c) => ({ call_id: c.call_id, peer: maskNumber(c.peer), direction: c.direction, status: c.status,
+  return { total, page: n, per_page: size, calls: rows.map((c) => ({ call_id: c.call_id, peer: c.peer, direction: c.direction, status: c.status,
     started_at: iso(c.started_at), duration_secs: c.duration_secs })) };
 }
 

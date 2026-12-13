@@ -27,6 +27,7 @@ export default function OrgDetail() {
   useEffect(() => { setD(null); load(); }, [load]);
   if (!d) return <Spinner />;
   const sub = d.subscription;
+  const waiting = (d.topups ?? []).filter((t) => t.status === "pending");
 
   const act = async (title, text, ok, run, done) => {
     if (!(await confirm({ title, text, ok }))) return;
@@ -56,8 +57,8 @@ export default function OrgDetail() {
         <div className="kpi-tile"><span className="k">Agents · numbers</span><span className="v">{d.counts.agents} · {d.counts.numbers}</span></div>
         <div className="kpi-tile"><span className="k">Runs until</span><span className="v" style={{ fontSize: 18 }}>{sub?.unmetered ? "No end" : dateOf(sub?.period_end)}</span></div>
       </div>
-      {d.requests.some((r) => r.status === "open") && (
-        <div className="banner warn"><Icon name="clock" /><span><b>{d.requests.filter((r) => r.status === "open").length} request{d.requests.filter((r) => r.status === "open").length === 1 ? "" : "s"} waiting.</b></span>
+      {(waiting.length > 0 || d.requests.some((r) => r.status === "open")) && (
+        <div className="banner warn"><Icon name="clock" /><span><b>{waiting.length + d.requests.filter((r) => r.status === "open").length} waiting for your approval.</b></span>
           <button type="button" className="ghost small-btn" onClick={() => setTab("requests")}>See them</button></div>
       )}
 
@@ -65,7 +66,18 @@ export default function OrgDetail() {
 
       {tab === "requests" && (
         <div className="stack">
-          {d.requests.length === 0 ? <div className="card"><div className="empty">This organization has not asked for anything.</div></div>
+          {waiting.map((t) => (
+            <div key={t.id} className="req-card plan open">
+              <div className="req-top"><span className="pill warn">Top-up approval</span><span className="muted">{whenShort(t.created_at)}</span></div>
+              <div className="req-move"><b>{minutesText(t.minutes)}</b><span>for {rupees(t.amount_paise)}</span></div>
+              <div className="actions">
+                <button type="button" className="primary small-btn" onClick={() => act("Payment received?", `${minutesText(t.minutes)} are added now. Only confirm once the money is in your account.`, "Approve",
+                  () => post(`/topups/${t.id}/approve`, { note: "" }), "Minutes added.")}>Approve</button>
+                <button type="button" className="ghost small-btn" onClick={() => act("Decline this top-up?", "They are told it was not confirmed.", "Decline",
+                  () => post(`/topups/${t.id}/reject`, { note: "" }), "Declined.")}>Decline</button>
+              </div>
+            </div>))}
+          {d.requests.length === 0 ? (waiting.length === 0 && <div className="card"><div className="empty">This organization has not asked for anything.</div></div>)
             : <div className="req-grid">{d.requests.map((r) => <RequestCard key={r.id} r={{ ...r, org_id: orgId, org_name: d.org.name, current_plan_name: sub?.plan_name }} showOrg={false}
               onAnswer={(req, action) => { setAnswering({ r: req, action }); setAnswer(""); }} />)}</div>}
         </div>
@@ -404,7 +416,7 @@ function CallsTab({ d }) {
             <tr key={c.call_id}><td>{whenShort(c.started_at)}</td><td>{c.direction ?? "-"}</td><td className="code">{c.peer ?? "-"}</td><td>{c.status ?? "-"}</td>
               <td>{c.duration_secs ? `${Math.floor(c.duration_secs / 60)}:${String(c.duration_secs % 60).padStart(2, "0")}` : "-"}</td></tr>))}</tbody></table></div>
       )}
-      <p className="hint" style={{ padding: "0 var(--s4) var(--s4)" }}>Numbers are shown with all but the last four digits hidden. To see a call in full, open the Studio as someone in the team.</p>
+      <p className="hint" style={{ padding: "0 var(--s4) var(--s4)" }}>To read a call or hear it, open the Studio as someone in the team.</p>
     </div>{pager}</div>
   );
 }

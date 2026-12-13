@@ -90,6 +90,8 @@ const schema = z.object({
   // A new organization starts its plan at once, without an admin confirming payment. Off by default: a plan
   // is active only when Kaho has been paid (or an admin says so).
   SUBSCRIPTION_AUTO_ACTIVATE: bool(false),
+  // Ask Plivo that the account owns a number before it can be added. Off only in tests.
+  VERIFY_NUMBER_OWNERSHIP: bool(true),
   BILLING_PAYMENT_INSTRUCTIONS: z.string().max(600).optional(),  // shown with a plan or top-up request: how to pay
   STUDIO_URL: z.url().optional(),                                 // where "open as this person" lands; defaults to the first allowed origin
   // The admin site: its own origin(s), accounts and cookie. Only these e-mails may ever have an admin account,

@@ -242,6 +242,7 @@ export async function subscribe(orgId, planId, { userName = "Someone" } = {}) {
     await assign(orgId, { planId: plan.id, adminEmail: "automatic", actor: "Kaho AI", quiet: true });
     await tell(orgId, `${userName} started the ${plan.name} plan. ${count(plan.minutes_included)} minutes added.`, { actor: userName, role: "admin" });
   } else {
+    await Requests.create(orgId, { kind: "plan_change", planId: plan.id, userName });
     await tell(orgId, plan.custom
       ? `${userName} asked for the ${plan.name} plan. Kaho will be in touch to set it up.`
       : `${userName} chose the ${plan.name} plan. It starts when Kaho confirms payment.`, { actor: userName, role: "admin" });

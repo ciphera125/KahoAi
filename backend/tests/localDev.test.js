@@ -52,3 +52,23 @@ describe("a recording on this machine", () => {
     expect((await a.get("/api/calls/call-r001/recording/file")).status).toBe(404);
   });
 });
+
+describe("the health check on a computer with no Storage", () => {
+  it("says recordings are kept on this computer, rather than that they are broken", async () => {
+    const { platformHealth, systemHealth } = await import("../src/services/health.js");
+    const { config } = await import("../src/config/env.js");
+    const was = config.RECORDINGS_LOCAL_DIR, url = config.SUPABASE_URL;
+    config.RECORDINGS_LOCAL_DIR = "/tmp"; config.SUPABASE_URL = "";
+    try {
+      const all = await systemHealth(null);
+      const list = Array.isArray(all) ? all : all.checks;
+      for (const id of ["storage", "recordings"]) {
+        const check = list.find((c) => c.id === id);
+        expect(check.ok, id).toBe(true);
+        expect(check.detail).toMatch(/this computer/i);
+        expect(check.detail).toMatch(/not.*Supabase/i);
+      }
+      expect(platformHealth).toBeTypeOf("function");
+    } finally { config.RECORDINGS_LOCAL_DIR = was; config.SUPABASE_URL = url; }
+  });
+});

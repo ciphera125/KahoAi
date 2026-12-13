@@ -17,6 +17,7 @@ export default function ChoosePlan() {
   const [plans, setPlans] = useState(null);
   const [overview, setOverview] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [picked, setPicked] = useState(null);
   const lock = me.billing ?? {};
   const copy = lockCopy(lock.reason);
   const allowed = can(me, "billing.manage");
@@ -66,14 +67,15 @@ export default function ChoosePlan() {
       ) : !plans ? <Spinner /> : (
         <div className="plan-grid">
           {plans.map((p) => (
-            <article key={p.id} className={`plan-card${p.highlighted ? " hot" : ""}${lock.plan_id === p.id && lock.status === "pending" ? " chosen" : ""}`}>
+            <article key={p.id} tabIndex={0} onClick={() => setPicked(p.id)} onFocus={() => setPicked(p.id)}
+              className={`plan-card pickable${picked === p.id ? " picked" : ""}${lock.plan_id === p.id && lock.status === "pending" ? " chosen" : ""}`}>
               <h2>{p.name}</h2>
               {p.highlighted && <span className="pill live">Most chosen</span>}
               <div className="plan-price">{p.custom ? "Custom" : <>{rupees(p.price_paise)}<span>/month</span></>}</div>
               <dl className="plan-facts">
                 {planFacts(p).slice(1).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
               </dl>
-              <button type="button" className={p.highlighted ? "primary" : "ghost"} disabled={!allowed || busy !== null || (lock.plan_id === p.id && lock.status === "pending")}
+              <button type="button" className={picked === p.id ? "primary" : "ghost"} disabled={!allowed || busy !== null || (lock.plan_id === p.id && lock.status === "pending")}
                 onClick={() => choose(p)}>
                 {busy === p.id ? "One moment…" : lock.plan_id === p.id && lock.status === "pending" ? "Chosen" : p.custom ? "Talk to us" : `Choose ${p.name}`}
               </button>

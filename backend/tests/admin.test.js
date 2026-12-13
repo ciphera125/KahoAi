@@ -86,9 +86,9 @@ describe("who may have an admin account", () => {
     const again = await adminBrowser().post("/auth/signup").send({ name: "Aditya", email: AADITYA, password: PASSWORD, code: CODE });
     expect(again.status).toBe(400);
     expect(again.body.error).toMatch(/already/);
-    const short = await adminBrowser().post("/auth/signup").send({ name: "Ayushi", email: AYUSHI, password: "short-pass", code: CODE });
+    const short = await adminBrowser().post("/auth/signup").send({ name: "Ayushi", email: AYUSHI, password: "seven77", code: CODE });
     expect(short.status).toBe(400);
-    expect(short.body.error).toMatch(/12/);
+    expect(short.body.error).toMatch(/8 to/); // owner, 2026-12-13: at least 8, not 12
     for (const bad of [{ name: "" }, { name: "x".repeat(81) }, { name: ["a"] }, { password: ["p".repeat(20)] }, { password: "p".repeat(201) }]) {
       const r = await adminBrowser().post("/auth/signup").send({ name: "Ayushi", email: AYUSHI, password: PASSWORD, code: CODE, ...bad });
       expect(r.status, JSON.stringify(bad)).toBe(400);

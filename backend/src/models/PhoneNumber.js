@@ -95,8 +95,11 @@ export async function add(orgId, { provider, number, label, credentials: given }
   const existing = held.find((r) => r.org_id === orgId);
   if (existing && !existing.env_backed) throw new ValidationError(`${number} is already added`);
   // Sharing another organization's number takes proof that this Plivo account owns it.
-  if (!existing && held.length && !(provider === "plivo" && await plivoOwns(clean, number)))
-    throw new ValidationError(`${number} is already in use. To share it, enter the Plivo Auth ID and token of the account that owns it`);
+  const mustProve = held.length || (provider === "plivo" && config.VERIFY_NUMBER_OWNERSHIP);
+  if (!existing && mustProve && !(provider === "plivo" && await plivoOwns(clean, number)))
+    throw new ValidationError(held.length
+      ? `${number} is already in use. To share it, enter the Plivo Auth ID and token of the account that owns it`
+      : `Plivo does not show ${number} on that account. Check the number, Auth ID and token`);
   try {
     if (existing) {
       // Env-seeded number in the same org: upgrade with explicit credentials.
@@ -137,7 +140,9 @@ async function plivoOwns({ auth_id: authId, auth_token: token }, number) {
 export async function orgsForNumber(raw) {
   try {
     const { rows } = await asSystem((db) => db.query(
-      "SELECT org_id FROM phone_numbers WHERE number = $1 ORDER BY created_at, id", [normalizeNumber(raw)]));
+      // Only a Plivo row can answer a call, so only those count: a number typed under another
+      // provider, which proves nothing, must never take over someone's incoming calls.
+      "SELECT org_id FROM phone_numbers WHERE number = $1 AND provider = 'plivo' ORDER BY created_at, id", [normalizeNumber(raw)]));
     return rows.map((r) => r.org_id);
   } catch {
     return [];

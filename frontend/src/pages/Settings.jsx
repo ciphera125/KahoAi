@@ -15,8 +15,10 @@ const TABS = SETTINGS_TABS;
 
 export default function Settings() {
   const me = useMe();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "organization");
+  const [params, setParams] = useSearchParams();
+  // The open tab is the one in the address, so a button that links to a tab opens it.
+  const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "organization";
+  const setTab = (id) => setParams({ tab: id }, { replace: true });
   return (
     <section>
       <header className="page">

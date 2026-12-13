@@ -62,7 +62,7 @@ export function RequestCard({ r, onAnswer, showOrg = true }) {
   return (
     <div className={`req-card ${plan ? "plan" : "msg"}${r.status === "open" ? " open" : ""}`}>
       <div className="req-top">
-        <span className={`pill ${plan ? "warn" : "live"}`}>{plan ? "Plan change" : "Message"}</span>
+        <span className={`pill ${plan ? "warn" : "live"}`}>{plan ? "Plan approval" : "Message"}</span>
         {showOrg && <Link to={`/orgs/${r.org_id}`}><b>{r.org_name}</b></Link>}
         <span className="muted">{r.created_by} · {whenShort(r.created_at)}</span>
         {r.status !== "open" && <span className={`pill ${r.status === "done" ? "active" : "muted"}`}>{r.status === "done" ? "Answered" : "Closed"}</span>}
@@ -70,8 +70,8 @@ export function RequestCard({ r, onAnswer, showOrg = true }) {
       {plan && <div className="req-move"><span>{r.current_plan_name ?? "No plan"}</span><Icon name="back" /><b>{r.plan_name ?? r.plan_id}</b></div>}
       {r.message && <p className="req-text">{r.message}</p>}
       {r.response && <p className="hint">Your answer: {r.response}</p>}
-      {r.status === "open" && onAnswer && <div className="actions"><button type="button" className="primary small-btn" onClick={() => onAnswer(r, "done")}>{plan ? "Mark handled" : "Answer"}</button>
-        <button type="button" className="ghost small-btn" onClick={() => onAnswer(r, "dismiss")}>Dismiss</button></div>}
+      {r.status === "open" && onAnswer && <div className="actions"><button type="button" className="primary small-btn" onClick={() => onAnswer(r, "done")}>{plan ? "Approve" : "Answer"}</button>
+        <button type="button" className="ghost small-btn" onClick={() => onAnswer(r, "dismiss")}>{plan ? "Decline" : "Dismiss"}</button></div>}
     </div>
   );
 }

@@ -117,11 +117,27 @@ export async function requests(req, res) { res.json(await Requests.adminList({ s
 export async function notifications(req, res) { res.json(await AdminOps.notifications({ page: req.query.page, perPage: req.query.per_page })); }
 export async function decideRequest(req, res) {
   const out = await Requests.decide(req.params.id, { action: req.body?.action, response: req.body?.response, adminEmail: who(req) });
+  // Approving a plan request starts that plan with its minutes. A custom plan has no terms of its own:
+  // those are set on the organization's page.
+  if (out.status === "done" && out.kind === "plan_change" && out.plan_id && !(await Billing.getPlan(out.plan_id)).custom) {
+    try {
+      await Billing.assign(out.org_id, { planId: out.plan_id, adminEmail: who(req) });
+    } catch (err) {
+      await Requests.reopen(out.id);
+      throw err;
+    }
+  }
   await record(req, `request.${out.status === "done" ? "done" : "dismiss"}`, { orgId: out.org_id, target: out.id, detail: out.response ?? "" });
   await Billing.tell(out.org_id, out.status === "done" ? "Kaho answered your request." : "Kaho closed your request.", { actor: "Kaho AI" });
   const shown = { ...out };
   delete shown.org_id; // the organization is told separately; the page does not need it
   res.json(shown);
+}
+
+export async function setAdminPassword(req, res) {
+  const out = await Admin.setPassword(req.params.adminId, req.body?.password);
+  await record(req, "admin.set_password", { target: out.id, detail: `Password changed for ${out.email}` });
+  res.json(out);
 }
 
 export async function users(req, res) { res.json(await AdminOps.listUsers({ q: req.query.q, page: req.query.page, perPage: req.query.per_page })); }
@@ -131,7 +147,7 @@ export const disable = (disabled) => async (req, res) => {
   res.json(out);
 };
 export async function resetPassword(req, res) {
-  const out = await AdminOps.resetPassword(req.params.userId);
+  const out = await AdminOps.resetPassword(req.params.userId, req.body?.password);
   await record(req, "user.reset_password", { target: out.id, detail: `Password reset for ${out.email}` }); // the password itself is never written down
   res.json(out);
 }

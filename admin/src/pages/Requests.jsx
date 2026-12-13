@@ -18,7 +18,7 @@ export default function Requests() {
   };
   return (
     <section>
-      <Head title="Requests" sub="What organizations have asked Kaho for. A plan change is changed from the organization's page; then mark it handled." />
+      <Head title="Requests" sub="What organizations have asked Kaho for. Approving a plan starts it and adds its minutes, so approve once the payment is in. Top-ups are approved under Top-ups or on the organization's page." />
       <div className="chips">{FILTERS.map(([id, label]) => <button key={id} type="button" className={`chip${status === id ? " on" : ""}`} onClick={() => setStatus(id)}>{label}</button>)}</div>
       {!d ? <Spinner /> : d.requests.length === 0 ? <div className="card"><div className="empty">Nothing here.</div></div> : (
         <div className="req-grid">{d.requests.map((r) => <RequestCard key={r.id} r={r} onAnswer={(req, action) => { setAsking({ r: req, action }); setText(""); }} />)}</div>

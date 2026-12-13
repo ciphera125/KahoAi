@@ -43,6 +43,7 @@ router.get("/users", admin.users);
 router.post("/users/:userId/disable", admin.disable(true));
 router.post("/users/:userId/enable", admin.disable(false));
 router.post("/users/:userId/reset-password", admin.resetPassword);
+router.post("/admins/:adminId/password", admin.setAdminPassword);
 router.get("/audit", admin.audit);
 router.get("/health", admin.health);
 export default router;
