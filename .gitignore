@@ -29,6 +29,8 @@ npm-debug.log*
 
 # Local artifacts
 *.wav
+# ...except the Studio's voice previews, which are part of the site, not call audio.
+!frontend/public/voices/*.wav
 *.log
 logs/
 # Captured leads hold callers' names and numbers.

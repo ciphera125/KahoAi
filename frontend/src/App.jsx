@@ -4,6 +4,8 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import { TagsProvider } from "./tags.jsx";
+import "./voicePreviews.js"; // fetches the voice clips once, at start-up
+import "./voicePreviews.js"; // fetches the voice clips once, at start-up
 import { Spinner } from "./ui.jsx";
 import Layout from "./components/Layout.jsx";
 import SignIn from "./pages/SignIn.jsx";

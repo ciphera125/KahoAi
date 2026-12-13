@@ -37,7 +37,7 @@ export async function ensureSeeded(orgId) {
     if (!done.rowCount) return;
     const any = await db.query("SELECT 1 FROM phone_numbers WHERE is_default AND org_id = $1 LIMIT 1", [orgId]);
     await db.query(`INSERT INTO phone_numbers (id, provider, number, label, env_backed, is_default, org_id)
-      VALUES ($1, 'plivo', $2, 'Main line', true, $3, $4) ON CONFLICT (number) DO NOTHING`, [hexId(), number, !any.rowCount, orgId]);
+      VALUES ($1, 'plivo', $2, 'Main line', true, $3, $4) ON CONFLICT (org_id, number) DO NOTHING`, [hexId(), number, !any.rowCount, orgId]);
   });
 }
 
@@ -91,10 +91,12 @@ export async function add(orgId, { provider, number, label, credentials: given }
   const missing = p.fields.filter(([f]) => !clean[f]).map(([, l]) => l);
   if (missing.length) throw new ValidationError(`missing: ${missing.join(", ")}`);
   await ensureSeeded(orgId);
-  // A number belongs to one organization, since inbound calls on it are routed by it.
-  const existing = (await asSystem((db) => db.query("SELECT id, org_id, env_backed FROM phone_numbers WHERE number = $1", [number]))).rows[0];
-  if (existing && !(existing.env_backed && existing.org_id === orgId))
-    throw new ValidationError(existing.org_id === orgId ? `${number} is already added` : `${number} is already in use`);
+  const held = (await asSystem((db) => db.query("SELECT id, org_id, env_backed FROM phone_numbers WHERE number = $1", [number]))).rows;
+  const existing = held.find((r) => r.org_id === orgId);
+  if (existing && !existing.env_backed) throw new ValidationError(`${number} is already added`);
+  // Sharing another organization's number takes proof that this Plivo account owns it.
+  if (!existing && held.length && !(provider === "plivo" && await plivoOwns(clean, number)))
+    throw new ValidationError(`${number} is already in use. To share it, enter the Plivo Auth ID and token of the account that owns it`);
   try {
     if (existing) {
       // Env-seeded number in the same org: upgrade with explicit credentials.
@@ -112,9 +114,41 @@ export async function add(orgId, { provider, number, label, credentials: given }
       return toPublic(rows[0]);
     });
   } catch (err) {
-    if (err.code === "23505") throw new ValidationError(`${number} is already in use`);
+    if (err.code === "23505") throw new ValidationError(`${number} is already added`);
     throw err;
   }
+}
+
+/** Plivo's own answer to whether these credentials own the number. Anything but yes is no. */
+async function plivoOwns({ auth_id: authId, auth_token: token }, number) {
+  try {
+    const res = await fetch(`${config.PLIVO_API_BASE}/v1/Account/${encodeURIComponent(authId)}/Number/${number.slice(1)}/`, {
+      headers: { Authorization: `Basic ${Buffer.from(`${authId}:${token}`).toString("base64")}` },
+      redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    return res.status === 200;
+  } catch (err) {
+    logger.warn({ reason: err.name }, "could not ask Plivo who owns a number");
+    return false;
+  }
+}
+
+/** Every organization holding a number, the first to add it first. */
+export async function orgsForNumber(raw) {
+  try {
+    const { rows } = await asSystem((db) => db.query(
+      "SELECT org_id FROM phone_numbers WHERE number = $1 ORDER BY created_at, id", [normalizeNumber(raw)]));
+    return rows.map((r) => r.org_id);
+  } catch {
+    return [];
+  }
+}
+
+/** Whether another organization answers this number's incoming calls. */
+export async function answeredElsewhere(orgId, number) {
+  if (!number) return false;
+  const [first] = await orgsForNumber(number);
+  return Boolean(first) && first !== orgId;
 }
 
 /** A blank field keeps what is there, so a masked secret is never overwritten. */
@@ -181,14 +215,4 @@ export async function orgsWithPlivo() {
   const { rows } = await asSystem((db) => db.query(
     "SELECT DISTINCT org_id FROM phone_numbers WHERE provider = 'plivo'"));
   return rows.map((r) => r.org_id);
-}
-
-/** The organization that owns one of our numbers, or null. Never throws. */
-export async function orgForNumber(raw) {
-  try {
-    const { rows } = await asSystem((db) => db.query("SELECT org_id FROM phone_numbers WHERE number = $1", [normalizeNumber(raw)]));
-    return rows[0]?.org_id ?? null;
-  } catch {
-    return null;
-  }
 }

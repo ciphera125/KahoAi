@@ -97,6 +97,12 @@ async def upload_recording(path: Path, object_name: str, report=None) -> bool:
     the call or the local file. After a successful upload, `report(path, bytes,
     mime)` is awaited with what was really stored; its failure is contained."""
     if not configured():
+        # The file stays here; the Studio on this machine plays it from disk.
+        if report is not None:
+            try:
+                await report(object_name, path.stat().st_size, "audio/wav")
+            except Exception as e:  # noqa: BLE001 -- telling the Studio is optional
+                logger.warning(f"Could not report the recording {object_name}: {type(e).__name__}")
         return False
 
     upload_path, content_type = path, "audio/wav"

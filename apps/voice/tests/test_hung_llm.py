@@ -48,7 +48,7 @@ def hung_call(monkeypatch, tmp_path):
     tts = SpeakingTTS()
     monkeypatch.setattr(main.PortableGroqLLMService, "get_chat_completions", hang)
     monkeypatch.setattr(main, "DeepgramSTTService", PassThrough)
-    monkeypatch.setattr(main, "build_tts_stack", lambda: (tts, [tts], None))
+    monkeypatch.setattr(main, "build_tts_stack", lambda *_: (tts, [tts], None))
     return tts
 
 

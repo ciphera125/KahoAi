@@ -34,3 +34,4 @@ process.env.ADMIN_ORIGINS = "http://localhost:5174";
 // Google sign-in: test values only. Google's token endpoint is stubbed in tests/googleSignIn.test.js.
 process.env.GOOGLE_CLIENT_ID = "1234567890-testclient.apps.googleusercontent.com";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
+process.env.MASKING = "on"; // the masking tests; off is localDev.test.js's

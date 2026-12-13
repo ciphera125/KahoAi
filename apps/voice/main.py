@@ -23,14 +23,19 @@ from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
+import ambience
+import backchannel
 import certifi
 import language
 import number_confidence
 import openai
+import pronunciation
 import stt_options
+import voicemail
 from dotenv import load_dotenv
 from groq_usage import log_groq_call
 from interruptions import build_start_strategies
+from koyal_tts import KoyalTTSService, voice_id_for
 from loguru import logger
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
@@ -66,11 +71,13 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.assemblyai import stt as assemblyai_stt
 from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
 from pipecat.services.deepgram.stt import DeepgramSTTService as PipecatDeepgramSTTService
 from pipecat.services.deepgram.tts import DeepgramTTSService
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.groq.llm import GroqLLMService
+from pipecat.services.groq.stt import GroqSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.settings import TTSSettings
 from pipecat.services.smallest.tts import SmallestTTSService
@@ -195,7 +202,7 @@ VOICE_RULES = voice_rules("auto")
 # Providers we know how to wire up. Bedrock support (Claude Haiku 4.5) lands
 # later; for now Groq is the only LLM_PROVIDER this entrypoint understands.
 SUPPORTED_LLM_PROVIDERS = ("groq",)
-SUPPORTED_TTS_PROVIDERS = ("deepgram", "elevenlabs", "sarvam", "smallest", "cartesia")
+SUPPORTED_TTS_PROVIDERS = ("deepgram", "elevenlabs", "sarvam", "smallest", "cartesia", "plivo")
 # Voices that speak more than one language, so worth retuning to the caller's.
 # Aura is English-only.
 MULTILINGUAL_TTS_PROVIDERS = ("sarvam", "smallest", "elevenlabs", "cartesia")
@@ -544,7 +551,23 @@ class DeepgramSTTService(PipecatDeepgramSTTService):
         return kwargs
 
 
-def build_stt(*, keyterms=None, org_id=None, agent_id=None, call_id=None) -> DeepgramSTTService:
+# Pipecat 1.12 knows only the older names of this model family, and silently drops the
+# language steering and voice focus for any other. Teach it the current one.
+ASSEMBLYAI_MODEL = "assemblyai-stt-3-7-realtime-agent"
+assemblyai_stt.U3_PRO_MODEL_PREFIXES = (*assemblyai_stt.U3_PRO_MODEL_PREFIXES, ASSEMBLYAI_MODEL)
+
+
+class WhisperSTTService(GroqSTTService):
+    """Groq's Whisper, with each request in the Groq usage log like every other."""
+
+    async def _transcribe(self, audio: bytes):
+        log_groq_call("stt", self._settings.model)
+        return await super()._transcribe(audio)
+
+
+def build_stt(
+    *, keyterms=None, org_id=None, agent_id=None, call_id=None,
+) -> DeepgramSTTService | WhisperSTTService | assemblyai_stt.AssemblyAISTTService:
     """The call's speech recognition.
 
     keyterm biases nova-3 toward words it would otherwise mangle: brand names, drug names,
@@ -554,6 +577,43 @@ def build_stt(*, keyterms=None, org_id=None, agent_id=None, call_id=None) -> Dee
     nudges detection towards the languages callers speak. The tag and the extra labels make
     Deepgram's usage reports split by customer; they carry opaque ids only, never a name.
     """
+    provider = (env("STT_PROVIDER") or "deepgram").strip().lower()
+    if provider not in ("deepgram", "groq", "assemblyai"):
+        logger.error(f"STT_PROVIDER={provider!r} isn't wired up, "
+                     "expected deepgram, groq or assemblyai.")
+        sys.exit(1)
+    if provider == "assemblyai":
+        require_env("ASSEMBLYAI_API_KEY")
+        focus = env("ASSEMBLYAI_VOICE_FOCUS") or None
+        if focus not in (None, "near-field", "far-field"):
+            logger.error(f"ASSEMBLYAI_VOICE_FOCUS={focus!r}: expected near-field or far-field.")
+            sys.exit(1)
+        words = stt_options.merge_keyterms(
+            keyterms, stt_options.keyterms_from_text(env("DEEPGRAM_KEYTERMS")))
+        return assemblyai_stt.AssemblyAISTTService(
+            api_key=env("ASSEMBLYAI_API_KEY"),
+            settings=assemblyai_stt.AssemblyAISTTService.Settings(
+                model=env("ASSEMBLYAI_STT_MODEL") or ASSEMBLYAI_MODEL,
+                language_codes=[Language.HI, Language.EN],
+                language_detection=True,
+                keyterms_prompt=words[:100] or None,
+                voice_focus=focus,
+            ),
+        )
+    if provider == "groq":
+        # Not live: it transcribes once the caller stops. Keyterms are Deepgram's only.
+        require_env("GROQ_API_KEY")
+        raw = env("GROQ_STT_LANGUAGE") or "hi"
+        try:
+            language = Language(raw)
+        except ValueError:
+            logger.error(f"GROQ_STT_LANGUAGE={raw!r} is not a language code.")
+            sys.exit(1)
+        return WhisperSTTService(
+            api_key=env("GROQ_API_KEY"),
+            settings=WhisperSTTService.Settings(
+                model=env("GROQ_STT_MODEL") or "whisper-large-v3", language=language),
+        )
     require_env("DEEPGRAM_API_KEY")
     terms = stt_options.merge_keyterms(
         keyterms, stt_options.keyterms_from_text(env("DEEPGRAM_KEYTERMS")))
@@ -1209,6 +1269,8 @@ def speech_text_filters() -> list[BaseTextFilter]:
     when text goes by sentence, also drop a sentence repeated back to back."""
     filters: list[BaseTextFilter] = [MarkdownTextFilter(), SpokenPunctuationFilter(),
                                      BrandNameFilter()]
+    if (say_as := pronunciation.from_env()) is not None:
+        filters.append(say_as)
     if text_aggregation_mode() == TextAggregationMode.SENTENCE:
         filters.append(RepeatedSentenceFilter())
     return filters
@@ -1301,12 +1363,14 @@ def env_int(name: str) -> int | None:
 
 def build_tts(
     provider: str | None = None,
+    voice: str | None = None,
 ) -> (
     DeepgramTTSService
     | ElevenLabsTTSService
     | SarvamTTSService
     | SmallestTTSService
     | CartesiaTTSService
+    | KoyalTTSService
 ):
     provider = (provider or env("TTS_PROVIDER") or "deepgram").lower()
     if provider not in SUPPORTED_TTS_PROVIDERS:
@@ -1369,6 +1433,25 @@ def build_tts(
             text_filters=speech_text_filters(),
             text_aggregation_mode=text_aggregation_mode(),
         )
+
+    if provider == "plivo":
+        require_env("PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN")
+        try:
+            return KoyalTTSService(
+                auth_id=env("PLIVO_AUTH_ID"),
+                auth_token=env("PLIVO_AUTH_TOKEN"),
+                # The agent's published voice; TTS_VOICE_ID is only the server's own default.
+                voice_id=voice_id_for(voice) if voice else (
+                    env("TTS_VOICE_ID") or voice_id_for(None)),
+                pace=env_float("PLIVO_TTS_PACE", 1.0),
+                language=env("PLIVO_TTS_LANGUAGE") or "auto",
+                dictionary_id=env("PLIVO_TTS_DICTIONARY_ID"),
+                text_filters=speech_text_filters(),
+                text_aggregation_mode=text_aggregation_mode(),
+            )
+        except ValueError as e:
+            logger.error(str(e))
+            sys.exit(1)
 
     if provider == "cartesia":
         require_env("CARTESIA_API_KEY", "CARTESIA_VOICE_ID")
@@ -1441,6 +1524,9 @@ def build_worker(
     persona_path: Path | None = None,
     transfer=None,
     recording_sample_rate: int = 16000,
+    outbound: bool = False,
+    on_machine: str | None = None,
+    voice: str | None = None,
     persona_text: str | None = None,
     tool_names: list[str] | None = None,
     language_mode: str = "auto",
@@ -1508,7 +1594,7 @@ def build_worker(
         language=language_mode,
         recorded=recording_enabled(),
     )
-    tts, tts_services, switcher = build_tts_stack()
+    tts, tts_services, switcher = build_tts_stack(voice)
 
     # Masked transcript of every call. See transcript.py for why it is written
     # as text and with Aadhaar/PAN masked at the point of writing.
@@ -1612,6 +1698,16 @@ def build_worker(
     call.reply_text = lambda: reply_recorder.text
     call.language_mode = language_mode
 
+    # Both are handed what to do once `say` and `hang_up` exist, further down.
+    later: dict = {}
+    voicemail_watch = voicemail.watch_for(outbound=outbound, on_machine=on_machine)
+    if voicemail_watch is not None:
+        voicemail_watch.on_voicemail = lambda text: later["voicemail"](text)
+    brain = backchannel.from_env()
+    sounds = backchannel.BackchannelProcessor(brain) if brain is not None else None
+    if sounds is not None:
+        sounds.say = lambda text: later["say"](text)
+
     pipeline = Pipeline(
         [
             transport.input(),
@@ -1619,6 +1715,8 @@ def build_worker(
             stt,
             NormalizeTranscripts(),
             *([number_check] if number_check else []),
+            *([voicemail_watch] if voicemail_watch else []),
+            *([sounds] if sounds else []),
             *([follow_proc] if follow_proc else []),
             user_aggregator,
             llm,
@@ -1656,6 +1754,17 @@ def build_worker(
         await llm.push_frame(TTSSpeakFrame(text))
 
     call.say = say  # the goodbye end_call speaks when the model forgot to
+    later["say"] = say
+
+    async def reached_voicemail(text: str) -> None:
+        """Nobody is listening: leave the one line the deployment set, if any, and hang up."""
+        transcript.event("voicemail_detected")
+        message = env("VOICEMAIL_MESSAGE")
+        if message:
+            await say(message)
+        await call.hang_up()
+
+    later["voicemail"] = reached_voicemail
 
     one_question = (attach_one_question(tts_services, lambda: transcript.caller_turns)
                     if text_aggregation_mode() == TextAggregationMode.SENTENCE else None)
@@ -1701,10 +1810,11 @@ def build_worker(
         apology=env("FAILURE_MESSAGE") or DEFAULT_APOLOGY,
         response_deadline_secs=env_float("RESPONSE_DEADLINE_SECS", RESPONSE_DEADLINE_SECS),
     )
+    speech = BotSpeechObserver(health)
     worker = PipelineWorker(
         pipeline,
         params=params,
-        observers=[TurnTimingLogger(timings), BotSpeechObserver(health), LiveCaptions(transcript)],
+        observers=[TurnTimingLogger(timings), speech, LiveCaptions(transcript)],
     )
     worker.health = health
     if switcher is not None:
@@ -1714,6 +1824,7 @@ def build_worker(
             await health.on_switched(service)
 
     worker.transcript = transcript
+    worker.quiet_for = speech.clock.quiet_for
     worker.recorder = recorder  # closed by the phone server however the call ends
     worker.recorder = recorder
     logger.info(f"Per-turn timings -> {timings} (summarise: scripts/latency_summary.py)")
@@ -1872,7 +1983,7 @@ def voice_follows_caller_language() -> bool:
     return follow
 
 
-def build_tts_stack():
+def build_tts_stack(voice: str | None = None):
     """The TTS for the pipeline, with an optional backup provider behind it.
 
     Returns (processor for the pipeline, the services it can use, the switcher or None).
@@ -1880,7 +1991,7 @@ def build_tts_stack():
     missing key stops the server at boot instead of surfacing mid-call, when the
     primary has already failed and the backup is the only thing left.
     """
-    primary = build_tts()
+    primary = build_tts(voice=voice)
     backup_name = (env("TTS_FALLBACK_PROVIDER") or "").strip().lower()
     if not backup_name:
         return primary, [primary], None
@@ -1907,7 +2018,8 @@ async def main() -> None:
         sys.exit(1)
 
     transport = LocalAudioTransport(
-        LocalAudioTransportParams(audio_in_enabled=True, audio_out_enabled=True)
+        LocalAudioTransportParams(audio_in_enabled=True, audio_out_enabled=True,
+                                  audio_out_mixer=ambience.build_mixer())
     )
     worker = build_worker(transport)
 

@@ -92,7 +92,7 @@ async def test_a_refusing_voice_is_replaced_and_the_caller_hears_the_reply(monke
     switcher = ServiceSwitcher(services=[primary, backup],
                                strategy_type=ServiceSwitcherStrategyFailover)
     monkeypatch.setattr(main, "DeepgramSTTService", PassThrough)
-    monkeypatch.setattr(main, "build_tts_stack", lambda: (switcher, [primary, backup], switcher))
+    monkeypatch.setattr(main, "build_tts_stack", lambda *_: (switcher, [primary, backup], switcher))
     monkeypatch.setattr(main, "build_llm", lambda *a, **k: GreetingLLM())
     worker = main.build_worker(Transport(), call_id="refusing-voice")
     running = asyncio.create_task(WorkerRunner(handle_sigint=False).run(worker))

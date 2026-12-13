@@ -59,7 +59,7 @@ def test_an_unknown_studio_agent_is_refused(client, bad):
 def test_the_stream_hands_the_agents_config_to_the_call(client, agent, monkeypatch):
     seen = {}
 
-    async def fake(websocket, token, caller, persona_path, limit, agent_config=None):
+    async def fake(websocket, token, caller, persona_path, limit, agent_config=None, **_):
         seen.update(limit=limit, config=agent_config)
         await websocket.accept()
         await websocket.close()
@@ -76,7 +76,7 @@ def test_the_stream_hands_the_agents_config_to_the_call(client, agent, monkeypat
 def test_an_agent_deleted_mid_ring_falls_back_instead_of_failing(client, agent, monkeypatch):
     seen = {}
 
-    async def fake(websocket, token, caller, persona_path, limit, agent_config=None):
+    async def fake(websocket, token, caller, persona_path, limit, agent_config=None, **_):
         seen["config"] = agent_config
         await websocket.accept()
         await websocket.close()
@@ -210,7 +210,7 @@ def test_a_signed_answer_gets_a_stream_url_with_no_secret_in_it(signed):
 def test_a_stream_token_works_once(client, monkeypatch):
     seen = []
 
-    async def fake(websocket, token, caller, persona_path, limit, agent_config=None):
+    async def fake(websocket, token, caller, persona_path, limit, agent_config=None, **_):
         seen.append(caller)
         await websocket.accept()
         await websocket.close()
@@ -252,7 +252,7 @@ def test_a_stream_token_expires(client, monkeypatch):
 def test_the_url_cannot_change_what_the_answer_decided(client, monkeypatch):
     seen = {}
 
-    async def fake(websocket, token, caller, persona_path, limit, agent_config=None):
+    async def fake(websocket, token, caller, persona_path, limit, agent_config=None, **_):
         seen.update(caller=caller, limit=limit)
         await websocket.accept()
         await websocket.close()
@@ -342,7 +342,7 @@ def test_the_stream_hands_the_language_to_the_call(client, monkeypatch):
     seen = {}
 
     async def fake(websocket, token, caller, persona_path, limit, agent_config=None,
-                   language="auto"):
+                   language="auto", **_):
         seen["language"] = language
         await websocket.accept()
         await websocket.close()
@@ -360,7 +360,7 @@ def test_the_url_of_the_stream_cannot_change_the_language(client, monkeypatch):
     seen = {}
 
     async def fake(websocket, token, caller, persona_path, limit, agent_config=None,
-                   language="auto"):
+                   language="auto", **_):
         seen["language"] = language
         await websocket.accept()
         await websocket.close()
@@ -372,3 +372,22 @@ def test_the_url_of_the_stream_cannot_change_the_language(client, monkeypatch):
     with client.websocket_connect(f"/ws?stream={token}&language=hindi"):
         pass
     assert seen == {"language": "english"}
+
+
+# Whether the call was dialled out decides if it is watched for an answering machine
+# (voicemail.py). It comes from what /answer saw, never from the stream URL.
+def test_the_call_is_told_whether_it_was_dialled_out(client, monkeypatch):
+    seen = {}
+
+    async def fake(websocket, token, caller, persona_path, limit, agent_config=None,
+                   outbound=False, **_):
+        seen["outbound"] = outbound
+        await websocket.accept()
+        await websocket.close()
+
+    monkeypatch.setattr(server, "_run_call", fake)
+    for query, expected in (("&peer=%2B919876543210", True), ("&From=%2B919876543210", False)):
+        token = stream_token(client.post(f"/answer?token=s3cret{query}").text)
+        with client.websocket_connect(f"/ws?stream={token}&peer=%2B910000000000"):
+            pass
+        assert seen["outbound"] is expected, query

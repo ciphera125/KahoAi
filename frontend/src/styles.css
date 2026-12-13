@@ -1058,3 +1058,8 @@ select.period { width: 150px; }
 
 /* The bell: a larger icon with a smaller count, so the two look even. */
 .menu-wrap > .icon-btn[aria-label^="Notifications"] svg { width: 22px; height: 22px; }
+
+/* The voice chooser: the list and its Preview button side by side. */
+.voice-pick { display: flex; gap: 8px; align-items: center; }
+.voice-pick select { flex: 1; }
+.voice-pick button { white-space: nowrap; }

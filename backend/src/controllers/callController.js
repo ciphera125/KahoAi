@@ -6,7 +6,8 @@ import { fileStem, transcriptText } from "../models/transcriptText.js";
 import * as Contact from "../models/Contact.js";
 import * as PhoneNumber from "../models/PhoneNumber.js";
 import { OutsideWindowError, placeCall } from "../services/calling.js";
-import { SIGNED_URL_SECS, signRecording } from "../services/storage.js";
+import { recordingsConfigured, SIGNED_URL_SECS, signRecording } from "../services/storage.js";
+import path from "node:path";
 import { syncFromPlivo } from "../services/plivoSync.js";
 import { subscribe } from "../services/liveEvents.js";
 import { HttpError, NotFoundError, ValidationError } from "../utils/errors.js";
@@ -55,8 +56,23 @@ export async function recording(req, res) {
   if (!rec) throw new NotFoundError("recording");
   const ext = rec.path.endsWith(".wav") ? "wav" : "opus";
   const meta = await Call.forFiles(req.user.org_id, req.params.callId);
-  const { url, download_url: downloadUrl } = await signRecording(rec.path, `${fileStem(meta)}.${ext}`);
+  // A machine with no Storage (local development) hands out its own link instead.
+  const local = `/api/calls/${req.params.callId}/recording/file`;
+  const { url, download_url: downloadUrl } = !recordingsConfigured() && config.RECORDINGS_LOCAL_DIR
+    ? { url: local, download_url: local }
+    : await signRecording(rec.path, `${fileStem(meta)}.${ext}`);
   res.json({ url, download_url: downloadUrl, expires_in: SIGNED_URL_SECS, mime: rec.mime, bytes: rec.bytes });
+}
+
+export async function recordingFile(req, res) {
+  const callId = req.params.callId;
+  // recordingOf is this organization's calls only, and only a real call id names a file.
+  if (!config.RECORDINGS_LOCAL_DIR || !CALL_ID.test(callId) || !(await Call.recordingOf(req.user.org_id, callId))) {
+    throw new NotFoundError("recording");
+  }
+  res.sendFile(`${callId}.recording.wav`, { root: path.resolve(config.RECORDINGS_LOCAL_DIR) }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: "recording not found" });
+  });
 }
 
 export async function forContact(req, res) {
@@ -131,7 +147,11 @@ export async function sync(req, res) {
   if (!authId || !authToken) throw new ValidationError("Plivo is not connected; add its credentials on Numbers");
   const ours = (await PhoneNumber.listPublic(org)).filter((n) => n.provider === "plivo").map((n) => n.number);
   const synced = await syncFromPlivo({ authId, authToken, ours: ours[0] ?? null,
-    onRecord: (id, fields) => Call.recordOutcome(id, fields, { orgId: org }) });
+    onRecord: async (id, fields) => {
+      // On a shared number, a call we do not already hold belongs to whoever answers it.
+      if (await PhoneNumber.answeredElsewhere(org, fields.ours) && !(await Call.owns(org, id))) return;
+      await Call.recordOutcome(id, fields, { orgId: org });
+    } });
   res.json({ synced });
 }
 

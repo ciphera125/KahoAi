@@ -18,6 +18,7 @@ Known limits, in order of how much they matter:
   "91 98765 43210") looks exactly like an Aadhaar and is masked.
 """
 
+import os
 import re
 
 # Devanagari digits read as their ASCII equivalents, so Hindi transcripts are
@@ -48,8 +49,15 @@ def _mask_pan(match: re.Match) -> str:
     return f"XXXXXX{chars[-4:]}"
 
 
+def enabled() -> bool:
+    """Off by the owner's decision of 2026-12-13, until they ask for it: MASKING=on."""
+    return (os.getenv("MASKING") or "").strip().lower() == "on"
+
+
 def mask_sensitive(text: str) -> str:
     """Return text with any Aadhaar or PAN number replaced by a masked form."""
+    if not enabled():
+        return text
     text = text.translate(_DIGIT_TABLE)
     text = _AADHAAR.sub(_mask_aadhaar, text)
     return _PAN.sub(_mask_pan, text)
@@ -57,4 +65,4 @@ def mask_sensitive(text: str) -> str:
 
 def contains_sensitive(text: str) -> bool:
     """True if mask_sensitive would change anything beyond digit normalisation."""
-    return mask_sensitive(text) != text.translate(_DIGIT_TABLE)
+    return enabled() and mask_sensitive(text) != text.translate(_DIGIT_TABLE)

@@ -6,6 +6,7 @@ import AgentCalls from "../components/AgentCalls.jsx";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
 import { changed, sameQuestions, sameSet } from "../dirty.js";
 import { KEYTERM_LIMIT, keytermsText, parseKeyterms } from "../keyterms.js";
+import { playPreview, stopPreview } from "../voicePreviews.js";
 import { publishState } from "../publish.js";
 import { Icon, Info, Menu, SaveButton, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
 
@@ -23,6 +24,7 @@ export default function AgentDetail() {
   const [prompts, setPrompts] = useState([]);
   const [tools, setTools] = useState([]);
   const [limits, setLimits] = useState({ max_minutes: 30, ring_secs: [15, 60] });
+  const [voices, setVoices] = useState([]);
   const [check, setCheck] = useState({ problems: [], can_publish: true });
   const [languages, setLanguages] = useState([]);
   const [shown, setShown] = useState(null); // what Kaho Builder just made: { keys } to scroll to and highlight for a few seconds
@@ -42,7 +44,7 @@ export default function AgentDetail() {
     try {
       const [a, p, t, cfg, c] = await Promise.all([get(`/api/agents/${agentId}`), get("/api/prompts"), get("/api/tools"),
         get("/api/config"), get(`/api/agents/${agentId}/check`)]);
-      setAgent(a); setPrompts(p.filter((x) => x.agent_id === a.id)); setTools(t); setLimits(cfg.limits); setLanguages(cfg.languages ?? []); setCheck(c);
+      setAgent(a); setPrompts(p.filter((x) => x.agent_id === a.id)); setTools(t); setLimits(cfg.limits); setLanguages(cfg.languages ?? []); setVoices(cfg.voices ?? []); setCheck(c);
     } catch (e) { toast(e.message, true); navigate("/agents"); }
   }, [agentId, navigate, toast]);
   useEffect(() => { load(); }, [load]);
@@ -73,7 +75,7 @@ export default function AgentDetail() {
       {(tab === "tools" || tab === "questions") && (can(me, "agents.edit") || can(me, "tools.custom")) && (
         <div className="assist-bar"><span className="hint">Tell Kaho Builder what you need and it sets it up.</span><AssistantButton onClick={() => setChatting(true)} /></div>)}
       {tab === "tools" && <ToolsTab agent={agent} tools={tools} onChanged={load} shown={shown} onShown={() => setShown(null)} />}
-      {tab === "settings" && <SettingsTab agent={agent} limits={limits} languages={languages} onChanged={load} />}
+      {tab === "settings" && <SettingsTab agent={agent} limits={limits} languages={languages} voices={voices} onChanged={load} />}
       {tab === "calls" && <AgentCalls agent={agent} />}
       {tab === "questions" && <QuestionsTab agent={agent} onChanged={load} />}
       {tab === "knowledge" && <KnowledgeTab agent={agent} onChanged={load} />}
@@ -522,7 +524,7 @@ function ToolsTab({ agent, tools, onChanged, shown = null, onShown }) {
   );
 }
 
-function SettingsTab({ agent, limits, languages, onChanged }) {
+function SettingsTab({ agent, limits, languages, voices, onChanged }) {
   const toast = useToast();
   const s = agent.settings;
   const [opening, setOpening] = useState(s.opening_line || "");
@@ -530,6 +532,14 @@ function SettingsTab({ agent, limits, languages, onChanged }) {
   const [ring, setRing] = useState(s.ring_secs);
   const [lang, setLang] = useState(languages.some((l) => l.value === s.language) ? s.language : "auto");
   const [voicemail, setVoicemail] = useState(s.voicemail || "talk");
+  const [background, setBackground] = useState(s.background_sound || "none");
+  const [voice, setVoice] = useState(s.voice || "meera");
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => stopPreview, []);  // never leave a voice playing behind us
+  const hearIt = () => {
+    if (playing) { stopPreview(); setPlaying(false); return; }
+    if (playPreview(voice, () => setPlaying(false))) setPlaying(true);
+  };
   const w = s.call_window || { enabled: false, start: "09:00", end: "21:00", timezone: "Asia/Kolkata" };
   const [cw, setCw] = useState(w);
   const [words, setWords] = useState(keytermsText(s.keyterms));
@@ -544,13 +554,14 @@ function SettingsTab({ agent, limits, languages, onChanged }) {
   const [quiet, setQuiet] = useState(quiet0);
   const setQ = (patch) => setQuiet((q) => ({ ...q, ...patch }));
   const savedLang = languages.some((l) => l.value === s.language) ? s.language : "auto";
-  const mainDirty = changed({ opening: s.opening_line || "", maxMin: s.max_minutes, ring: s.ring_secs, lang: savedLang, voicemail: s.voicemail || "talk", quiet: quiet0, words: parseKeyterms(keytermsText(s.keyterms)), meeting: s.meeting_type || "" },
-    { opening, maxMin, ring, lang, voicemail, quiet, words: parseKeyterms(words), meeting });
+  const mainDirty = changed({ opening: s.opening_line || "", maxMin: s.max_minutes, ring: s.ring_secs, lang: savedLang, voicemail: s.voicemail || "talk",
+    background: s.background_sound || "none", voice: s.voice || "meera", quiet: quiet0, words: parseKeyterms(keytermsText(s.keyterms)), meeting: s.meeting_type || "" },
+    { opening, maxMin, ring, lang, voicemail, background, voice, quiet, words: parseKeyterms(words), meeting });
   const windowDirty = changed(w, cw);
   const save = async () => {
     try {
       await patch(`/api/agents/${agent.id}`, { settings: { opening_line: opening, max_minutes: maxMin, ring_secs: ring, call_window: cw, language: lang, voicemail,
-        keyterms: parseKeyterms(words), meeting_type: meeting,
+        background_sound: background, voice, keyterms: parseKeyterms(words), meeting_type: meeting,
         silence: { ...quiet, after_secs: Number(quiet.after_secs), times: Number(quiet.times) } } });
       toast("Saved as a draft. Publish it when you are ready."); onChanged();
     } catch (e) { toast(e.message, true); }
@@ -571,6 +582,23 @@ function SettingsTab({ agent, limits, languages, onChanged }) {
             <option value="hang_up">Hang up</option>
           </select>
           <span className="hint">For calls we place. Plivo listens to the first few seconds; hanging up avoids talking to a recording. Try it on a real call before relying on it.</span>
+        </div>
+        <div className="field"><label className="f">Voice</label>
+          <div className="voice-pick">
+            <select value={voice} onChange={(e) => { stopPreview(); setPlaying(false); setVoice(e.target.value); }}>
+              {(voices.length ? voices : [{ value: "meera", label: "Voice 1, a woman" }]).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+            </select>
+            <button type="button" className="ghost" onClick={hearIt}>{playing ? "Stop" : "Preview"}</button>
+          </div>
+          <span className="hint">Preview plays a few seconds, at phone quality. The voice you publish is the one callers hear.</span>
+        </div>
+        <div className="field"><label className="f">Background sound<Info text="A faint sound behind the agent, so a pause does not sound like a dead line. It is made by the server, not a recording of anyone, and the caller hears it for the whole call." /></label>
+          <select value={background} onChange={(e) => setBackground(e.target.value)}>
+            <option value="none">Silent, nothing behind the voice</option>
+            <option value="home">Someone calling from home, with a little going on</option>
+            <option value="call_center">A call centre, with people talking behind</option>
+          </select>
+          <span className="hint">It goes into the recording too. Listen to a test call before using it with customers.</span>
         </div>
         <div className="field"><label className="f">Opening line</label><input value={opening} onChange={(e) => setOpening(e.target.value)} maxLength={200} placeholder="Leave empty to let the agent introduce itself" /></div>
         <div className="field"><label className="f">Words to listen for (optional)<Info text="Names the agent will hear on calls: a doctor, a product, a town. Listing them helps it write them down correctly instead of guessing a similar-sounding word." /></label>

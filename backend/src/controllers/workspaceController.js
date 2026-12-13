@@ -11,7 +11,7 @@ import * as Activity from "../models/Activity.js";
 import * as Workspace from "../models/Workspace.js";
 import * as CustomTool from "../models/CustomTool.js";
 import * as PhoneNumber from "../models/PhoneNumber.js";
-import { MAX_MINUTES, MAX_PROMPT_CHARS, RING_SECS, TOOL_CATALOG } from "../models/Agent.js";
+import { MAX_MINUTES, MAX_PROMPT_CHARS, RING_SECS, TOOL_CATALOG, VOICES } from "../models/Agent.js";
 import { resolveMaxDuration } from "../services/dialer.js";
 import { normalizeNumber } from "../utils/phone.js";
 
@@ -40,7 +40,7 @@ function ourNumber() {
 
 export function settings(_req, res) {
   res.json({ our_number: ourNumber(), max_chars: MAX_PROMPT_CHARS, tools: TOOL_CATALOG,
-    languages: LANGUAGES, limits: { max_minutes: ceilingMinutes(), ring_secs: [...RING_SECS] } });
+    languages: LANGUAGES, voices: VOICES, limits: { max_minutes: ceilingMinutes(), ring_secs: [...RING_SECS] } });
 }
 
 /** Everything an agent can be given: the built-in tools, then this organization's own. */

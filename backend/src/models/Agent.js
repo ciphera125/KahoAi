@@ -1,6 +1,7 @@
 // Agents: a name, a description, the tools it may use, its call settings and
 // the one of its prompts it uses on calls. Numbers route to an agent, which is
 // what an inbound call on that number gets.
+import { answeredElsewhere } from "./PhoneNumber.js";
 import { findTemplate } from "./templates.js";
 import { config } from "../config/env.js";
 import { asSystem, inOrg } from "../db/pool.js";
@@ -41,8 +42,24 @@ export const MAX_CAPTURE_FIELDS = 20;
 export const DEFAULT_SILENCE = { enabled: true, after_secs: 10, times: 2, message: "", hang_up: true };
 export const SILENCE_SECS = [5, 60];
 export const SILENCE_TIMES = [1, 5];
+// What the caller hears behind the agent. "none" is a clean line, which is what a mobile
+// call from one person to another sounds like; the other two are generated room tone on the
+// phone server (apps/voice/ambience.py), not a recording of anyone.
+export const BACKGROUND_SOUNDS = ["none", "home", "call_center"];
+
+// The voices a customer can choose from, in the order the Studio shows them. The value is a
+// name of ours, not the provider's id (apps/voice/koyal_tts.py holds the ids), so a provider
+// can change an id without every agent having to be edited.
+export const VOICES = [
+  { value: "meera", label: "Voice 1, a woman", gender: "female" },
+  { value: "ritika", label: "Voice 2, a woman", gender: "female" },
+  { value: "aman", label: "Voice 3, a man", gender: "male" },
+];
+const VOICE_VALUES = VOICES.map((v) => v.value);
+
 export const DEFAULT_SETTINGS = { opening_line: "", max_minutes: 10, ring_secs: 40, call_window: DEFAULT_WINDOW,
-  capture_fields: [], confirm_answers: true, language: DEFAULT_LANGUAGE, silence: DEFAULT_SILENCE, keyterms: [], meeting_type: "" };
+  capture_fields: [], confirm_answers: true, language: DEFAULT_LANGUAGE, silence: DEFAULT_SILENCE, keyterms: [], meeting_type: "",
+  background_sound: "none", voice: "meera" };
 
 // Words the speech recognition should listen for (names, products, places). The list goes into the connection to
 // the speech provider, which refuses a connection over 500 tokens and does not read a comma, a semicolon or a line
@@ -201,6 +218,12 @@ function checkSettings(current, changes) {
       out.capture_fields = checkCaptureFields(value);
     } else if (key === "confirm_answers") {
       out.confirm_answers = Boolean(value);
+    } else if (key === "voice") {
+      if (!VOICE_VALUES.includes(value)) throw new ValidationError(`Voice must be one of: ${VOICE_VALUES.join(", ")}`);
+      out.voice = value;
+    } else if (key === "background_sound") {
+      if (!BACKGROUND_SOUNDS.includes(value)) throw new ValidationError(`Background sound must be one of: ${BACKGROUND_SOUNDS.join(", ")}`);
+      out.background_sound = value;
     } else if (key === "voicemail") {
       if (value !== "talk" && value !== "hang_up") throw new ValidationError("Voicemail must be talk or hang_up");
       out.voicemail = value;
@@ -237,7 +260,9 @@ const settingsOf = (stored) => ({ ...DEFAULT_SETTINGS, ...stored,
   confirm_answers: stored?.confirm_answers !== false,
   keyterms: Array.isArray(stored?.keyterms) ? stored.keyterms : [],
   meeting_type: isEventTypeUri(stored?.meeting_type) ? stored.meeting_type : "",
-  language: LANGUAGE_VALUES.includes(stored?.language) ? stored.language : DEFAULT_LANGUAGE });
+  language: LANGUAGE_VALUES.includes(stored?.language) ? stored.language : DEFAULT_LANGUAGE,
+  background_sound: BACKGROUND_SOUNDS.includes(stored?.background_sound) ? stored.background_sound : "none",
+  voice: VOICE_VALUES.includes(stored?.voice) ? stored.voice : "meera" });
 
 /** Whether the draft says anything the published version does not. Compared field by
  * field rather than by a timestamp, so re-saving the same words is not "a change". */
@@ -492,6 +517,9 @@ export async function routeNumber(orgId, number, agentId) {
     if (!(await db.query("SELECT 1 FROM agents WHERE id = $1 AND org_id = $2", [String(agentId), orgId])).rowCount) {
       throw new NotFoundError("agent");
     }
+    if (await answeredElsewhere(orgId, number)) {
+      throw new ValidationError(`${number} is shared: its incoming calls go to the organization that added it first`);
+    }
     await db.query(`INSERT INTO routes (number, agent_id, org_id) VALUES ($1, $2, $3)
       ON CONFLICT (number) DO UPDATE SET agent_id = EXCLUDED.agent_id WHERE routes.org_id = EXCLUDED.org_id`, [number, agentId, orgId]);
   });
@@ -554,6 +582,7 @@ export async function callConfig(agentId, { caller = null } = {}) {
       max_secs: Math.min(s.max_minutes, orgCap ?? Infinity) * 60, ring_secs: Number(s.ring_secs), call_window: s.call_window,
       capture_fields: s.capture_fields, confirm_answers: s.confirm_answers, language: s.language,
       voicemail: s.voicemail === "hang_up" ? "hang_up" : "talk",
+      background_sound: s.background_sound, voice: s.voice,
       silence: s.silence, keyterms: s.keyterms, meeting_type: s.meeting_type,
       version: a.version };
   } catch (err) {

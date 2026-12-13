@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from masking import contains_sensitive, mask_sensitive
+from masking import enabled as masking_enabled
 from number_confidence import NOTE
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
@@ -134,7 +135,9 @@ class CallTranscript:
         """
         text = " ".join((text or "").split())
         if text:
-            self.write({"event": "live", "role": role, "text": _ANY_DIGIT.sub("•", text)})
+            if masking_enabled():
+                text = _ANY_DIGIT.sub("•", text)
+            self.write({"event": "live", "role": role, "text": text})
 
     def event(self, name: str, **fields) -> None:
         """A marker line (a failover, a failure). Fields are ours, never call content."""

@@ -50,7 +50,7 @@ async function resolveOrg(db, clean, orgId) {
     if (a) return a.org_id;
   }
   if (clean.ours) {
-    const n = (await db.query("SELECT org_id FROM phone_numbers WHERE number = $1", [clean.ours])).rows[0];
+    const n = (await db.query("SELECT org_id FROM phone_numbers WHERE number = $1 ORDER BY created_at, id LIMIT 1", [clean.ours])).rows[0];
     if (n) return n.org_id;
   }
   return null;

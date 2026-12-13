@@ -20,7 +20,11 @@ export async function runOnce() {
       if (!authId || !authToken) continue;
       const ours = (await PhoneNumber.listPublic(orgId)).find((n) => n.provider === "plivo")?.number ?? null;
       await syncFromPlivo({ authId, authToken, ours,
-        onRecord: (id, fields) => Call.recordOutcome(id, fields, { orgId }) });
+        onRecord: async (id, fields) => {
+          // On a shared number, a call we do not already hold belongs to whoever answers it.
+          if (await PhoneNumber.answeredElsewhere(orgId, fields.ours) && !(await Call.owns(orgId, id))) return;
+          await Call.recordOutcome(id, fields, { orgId });
+        } });
     } catch (err) {
       logger.warn({ err: err.message, orgId }, "automatic Plivo sync failed for this organization; trying again next pass");
     }

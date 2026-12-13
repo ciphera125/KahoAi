@@ -39,9 +39,12 @@ export async function recordOutcome(req, res) {
  * by the caller: not being able to check is not permission. */
 export async function dnc(req, res) {
   const number = String(req.query.number ?? "");
-  const org = req.query.from ? await PhoneNumber.orgForNumber(String(req.query.from)) : null;
-  // Our number unknown: refuse if any organization has this person on Do not call.
-  res.json({ dnc: org ? await Contact.isDnc(org, number) : await Contact.isDncAnywhere(number) });
+  const orgs = req.query.from ? await PhoneNumber.orgsForNumber(String(req.query.from)) : [];
+  // A shared number honours every holder's list. Our number unknown: refuse if any organization has them.
+  const listed = orgs.length
+    ? (await Promise.all(orgs.map((org) => Contact.isDnc(org, number)))).some(Boolean)
+    : await Contact.isDncAnywhere(number);
+  res.json({ dnc: listed });
 }
 
 export async function ingest(req, res) {

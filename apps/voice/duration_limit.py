@@ -87,6 +87,8 @@ async def enforce_max_duration(
 
 # How long after end_call the goodbye is given to be heard before the call is ended for certain.
 DEFAULT_GOODBYE_GRACE_SECS = 8.0
+# Silence after the goodbye before hanging up: long enough for the last audio to reach the phone.
+GOODBYE_LINGER_SECS = 2.0
 
 
 def goodbye_grace() -> float:
@@ -104,6 +106,8 @@ async def end_after_goodbye(
     *,
     record: Callable[..., None] | None = None,
     step_timeout: float = STEP_TIMEOUT_SECS,
+    quiet_for: Callable[[], float] | None = None,
+    linger: float = GOODBYE_LINGER_SECS,
 ) -> None:
     """After end_call: wait for the goodbye to be heard, then end the call by every step.
 
@@ -112,8 +116,15 @@ async def end_after_goodbye(
     after its goodbye). This runs beside the pipeline, like the ceiling, so it
     cannot be stuck with it. Cancel it when the call ends first.
     """
-    await asyncio.sleep(grace_secs)
-    logger.warning(f"The call was still open {grace_secs:g}s after end_call; ending it")
+    # With `quiet_for` (seconds the agent has been silent), hang up once the goodbye has been
+    # heard; `grace_secs` is then only the longest it can take.
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    while (waited := loop.time() - start) < grace_secs:
+        if quiet_for is not None and waited >= linger and quiet_for() >= linger:
+            break
+        await asyncio.sleep(min(linger / 4, grace_secs - waited))
+    logger.info(f"Ending the call {loop.time() - start:.1f}s after end_call")
     if record is not None:
         try:
             record("end_call_backstop", after_secs=grace_secs)

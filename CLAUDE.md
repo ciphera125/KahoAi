@@ -53,6 +53,11 @@ apps/voice/server.py     phone entrypoint: Plivo calls (in and out) over a webso
 apps/voice/studio_link.py  the phone server's link to the Studio (backend/): each call's agent from
                          /internal/v1/call-config; outcomes and masked transcript lines sent back
 apps/voice/interruptions.py  which caller sounds may interrupt the agent (words, not noise or backchannel)
+apps/voice/ambience.py   what the caller hears behind the agent: none, home or call_center, generated in code
+                         (the agent's Call setting; BACKGROUND_SOUND only when there is no agent)
+apps/voice/backchannel.py  short sounds while the caller talks, "जी"/"mm-hmm" (BACKCHANNEL; off by default)
+apps/voice/voicemail.py  an outbound call that reached an answering machine is hung up, not talked at
+apps/voice/pronunciation.py  how a word is spoken, respelled between the model and the voice (PRONUNCIATIONS)
 apps/voice/duration_limit.py  hard ceiling on any call's length, enforced beside the pipeline
 apps/voice/personas.py   safe lookup of a persona by name (agent names can arrive from the network)
 apps/voice/admin.py      Kaho AI Studio (127.0.0.1:8001, this machine only, behind sign-in): Dashboard, Calls + live
@@ -148,6 +153,13 @@ aggregation only). Transcripts are cleaned before the model reads them (`Normali
 "Cairo AI" and similar become "Kaho AI", Bengali letters become Devanagari. The "one moment"
 filler is Hindi after a Hindi turn (`FILLER_MESSAGE_HI`) and is cancelled if the caller resumes.
 
+**The agent picks its voice.** `koyal_tts.VOICES` holds the three the Studio offers, all Hindi and
+English: `meera` and `ritika` (women) and `aman` (a man). The agent's published choice wins over
+`TTS_VOICE_ID`, and an unknown name falls back to `meera` rather than failing. The Studio previews
+them from `frontend/public/voices/*.wav`, recorded by `scripts/voice_samples.py` and fetched when
+the app loads, so choosing a voice costs nothing. **A failover to the backup provider loses the
+chosen voice**: the backup speaks in its own.
+
 The brand is spoken as **"KahoAI"**, one word: `BrandNameFilter` rewrites every way the model
 writes it, because the owner chose that spelling by ear (sample b_KahoAI_hi_sentence).
 
@@ -219,6 +231,8 @@ have.
 **Tune against measurements, not vibes.** Latency knobs are env vars precisely
 so they can be changed per deployment. Change one, make real calls, compare
 `latency_summary.py` before and after.
+
+**Masking is OFF (owner, 2026-12-13) until they ask for it: `MASKING=on`.** The rules below describe what happens when it is on; keep new stores going through it.
 
 **Anything stored goes through `masking.py`.** Aadhaar and PAN reach the agent
 live, because it has to hear them, and never reach disk in full. `CallTranscript`

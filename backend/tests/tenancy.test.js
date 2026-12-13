@@ -102,7 +102,7 @@ describe("one team never sees another's data", () => {
     const { b } = await twoTeams();
     const r = await b.post("/api/numbers").send({ provider: "plivo", number: "8065520552", credentials: { auth_id: "B", auth_token: "t" } });
     expect(r.status).toBe(400);
-    expect(r.body.error).toBe("+918065520552 is already in use");
+    expect(r.body.error).toMatch(/^\+918065520552 is already in use/);
   });
 
   it("shows a call the voice service could not match to a team to no team at all", async () => {

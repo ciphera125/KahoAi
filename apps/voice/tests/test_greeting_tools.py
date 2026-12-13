@@ -50,7 +50,7 @@ def call(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
     tts, llm = SpeakingTTS(), ToolChoiceLLM()
     monkeypatch.setattr(main, "DeepgramSTTService", PassThrough)
-    monkeypatch.setattr(main, "build_tts_stack", lambda: (tts, [tts], None))
+    monkeypatch.setattr(main, "build_tts_stack", lambda *_: (tts, [tts], None))
     monkeypatch.setattr(main, "build_llm", lambda *a, **k: llm)
     return tts, llm
 

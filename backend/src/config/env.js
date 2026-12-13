@@ -71,6 +71,7 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().optional(),
   SUPABASE_RECORDINGS_BUCKET: z.string().optional(),          // the customers' bucket: recordings, transcripts and each organization's records
   SUPABASE_ADMIN_BUCKET: z.string().optional(),               // Kaho staff's own records, a separate bucket from the customers'
+  RECORDINGS_LOCAL_DIR: z.string().optional(),                // only where there is no Storage: play recordings from this folder
   RECORDING_RETENTION_DAYS: z.coerce.number().positive().default(60), // cloud copies are deleted after this many days
   RECORDING_RETENTION_INTERVAL_MS: z.coerce.number().int().positive().default(3_600_000),
   ARCHIVE_INTERVAL_MS: z.coerce.number().int().positive().default(300_000), // audit, tool, Builder and call records filed in Storage

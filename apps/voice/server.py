@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, quote
 
 import agents_store
 import aiohttp
+import ambience
 import call_outcomes
 import language
 import notice_audio
@@ -381,6 +382,7 @@ async def answer(request: Request, token: str | None = Query(None)):
     logger.info(f"{'Outbound call to' if peer else 'Inbound call from'} {caller or 'unknown'}")
     apology = env("FAILURE_MESSAGE") or DEFAULT_APOLOGY
     stream_token = issue_stream({"caller": caller, "agent": agent, "max_secs": max_secs,
+                                 "outbound": bool(peer),
                                  "studio_agent": config["agent_id"] if config else None,
                                  "agent_config": config,
                                  "language": call_language(first("language"), config)})
@@ -569,7 +571,7 @@ async def stream(websocket: WebSocket, stream: str | None = Query(None)):
     extra = {"language": chosen} if chosen != language.DEFAULT else {}
     try:
         await _run_call(websocket, env("WEBHOOK_SECRET"), caller, persona_path, limit,
-                        agent_config=agent_config, **extra)
+                        agent_config=agent_config, outbound=bool(call.get("outbound")), **extra)
     finally:
         ws_limiter().release()
 
@@ -629,6 +631,27 @@ def plivo_auth() -> tuple[str | None, str | None]:
     return numbers_store.plivo_credentials()
 
 
+def from_agent(agent_config: dict | None) -> dict:
+    """The agent's published Call settings, named the way the call takes them.
+
+    One place, so a setting added in the Studio cannot be saved, published and then quietly
+    dropped here. A call with no agent (a local run, or the Studio unreachable) gets None for
+    each, and build_worker falls back to this server's own defaults.
+    """
+    c = agent_config or {}
+    return {
+        "agent_id": c.get("agent_id"),
+        "tool_names": c.get("tools"),
+        "opening_line": c.get("opening_line"),
+        "keyterms": c.get("keyterms"),
+        "silence": c.get("silence"),
+        "capture_fields": c.get("capture_fields"),
+        "custom_tools": c.get("custom_tools"),
+        "on_machine": c.get("voicemail"),
+        "voice": c.get("voice"),
+    }
+
+
 async def _run_call(
     websocket: WebSocket,
     token: str | None,
@@ -637,6 +660,7 @@ async def _run_call(
     limit: float,
     agent_config: dict | None = None,
     language: str = "auto",
+    outbound: bool = False,
 ) -> None:
     await websocket.accept()
 
@@ -667,6 +691,8 @@ async def _run_call(
             audio_out_enabled=True,
             add_wav_header=False,
             serializer=serializer,
+            # What the caller hears behind the agent: the agent's own Call setting.
+            audio_out_mixer=ambience.for_call(agent_config),
         ),
     )
     async def hand_to_human() -> None:
@@ -721,29 +747,24 @@ async def _run_call(
     def on_end_call() -> None:
         if "task" not in ending and "steps" in ending:
             ending["task"] = asyncio.create_task(end_after_goodbye(
-                goodbye_grace(), ending["steps"],
+                goodbye_grace(), ending["steps"], quiet_for=worker.quiet_for,
                 record=lambda name, **f: worker.transcript.event(name, **f)))
 
     worker = build_worker(
         transport, PipelineParams(audio_in_sample_rate=PIPELINE_INPUT_RATE), call_id=call_id,
         on_end_call=on_end_call,
-        silence=(agent_config.get("silence") if agent_config else None),
-        keyterms=(agent_config.get("keyterms") if agent_config else None),
+        **from_agent(agent_config),
         org_id=org_id,
-        agent_id=(agent_config.get("agent_id") if agent_config else None),
         caller_number=clean_caller(caller),
         on_abort=abort,
         persona_path=persona_path,
         transfer=hand_to_human if transfer_number() else None,
         recording_sample_rate=PHONE_LINE_RATE,
+        outbound=outbound,
         persona_text=persona_text_for_call(agent_config),
-        tool_names=agent_config["tools"] if agent_config else None,
-        opening_line=agent_config["opening_line"] if agent_config else None,
         language_mode=language,
-        capture_fields=(agent_config.get("capture_fields") if agent_config else None),
         save_answer=save_answer,
         run_tool=run_studio_tool,
-        custom_tools=(agent_config.get("custom_tools") if agent_config else None),
         run_custom_tool=run_their_own_tool,
         notice_prespoken=notice_prespoken,
         transcript_sink=sink,

@@ -181,7 +181,7 @@ def test_the_stream_uses_the_config_the_answer_read_without_asking_again(client,
                                                                        monkeypatch):
     seen = {}
 
-    async def fake(websocket, secret, caller, persona_path, limit, agent_config=None):
+    async def fake(websocket, secret, caller, persona_path, limit, agent_config=None, **_):
         seen.update(agent_config=agent_config, limit=limit)
         await websocket.accept()
         await websocket.close()

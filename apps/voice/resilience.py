@@ -475,6 +475,25 @@ class CallHealth:
             self._backstop_task = None
 
 
+class SpeakingClock:
+    """How long the agent has been silent; 0 while it is speaking."""
+
+    def __init__(self, now=time.monotonic):
+        self._now = now
+        self._speaking = False
+        self._quiet_since = now()
+
+    def started(self) -> None:
+        self._speaking = True
+
+    def stopped(self) -> None:
+        self._speaking = False
+        self._quiet_since = self._now()
+
+    def quiet_for(self) -> float:
+        return 0.0 if self._speaking else self._now() - self._quiet_since
+
+
 class BotSpeechObserver(BaseObserver):
     """Tell CallHealth when the bot's audio actually starts and stops, once each.
 
@@ -489,6 +508,7 @@ class BotSpeechObserver(BaseObserver):
     def __init__(self, health: CallHealth):
         super().__init__()
         self._health = health
+        self.clock = SpeakingClock()
         self._last_seen: dict[type, int] = {}
 
     async def on_push_frame(self, data: FramePushed) -> None:
@@ -500,6 +520,8 @@ class BotSpeechObserver(BaseObserver):
             return
         self._last_seen[kind] = frame.id
         if kind is BotStartedSpeakingFrame:
+            self.clock.started()
             self._health.bot_started()
         else:
+            self.clock.stopped()
             await self._health.bot_stopped()
