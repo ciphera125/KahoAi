@@ -12,6 +12,20 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-14. **Newest, read first: `main` is at `25e9c20`, CI passed (all four jobs) and both websites serve it.**
+
+- **Not confirmed:** that the server pulled `25e9c20` (its 5-minute timer; not visible from outside). Check: admin site, "What people do" loads.
+- **Live addresses:** `app.kahoai.in` (Studio) and `admin.kahoai.in`. `kaho.app.kahoai.in` does not resolve.
+- **New since the last header:** admin "What people do" (people, every action, every error); sign-ups and sign-ins recorded; a plan choice is now a
+  request only an admin's Approve starts; phone numbers need Plivo to confirm ownership (`VERIFY_NUMBER_OWNERSHIP`, on by default, **never run against
+  the real Plivo**); an admin types new passwords for Studio and admin accounts; admin sees numbers in full; admin passwords are 8+ (was 12);
+  migrations 037 and 038.
+- **Mac only:** `backend/.env` has `ADMIN_EMAILS` with all three admin addresses and `RECORDINGS_LOCAL_DIR`. The live server's admin list is its own.
+- The working notes (`CLAUDE.md`, `CLEANROOM.md`, `PROGRESS.md`, `docs/`) are no longer tracked: they live on the owner's Mac only. They remain
+  readable in older commits of the public repo.
+
+Previous header follows.
+
 Last updated: 2026-12-13 (night). **Newest, read first: what the caller hears is now the agent's own, and it is live.**
 
 - **Published** as `94e0e65`, pushed to `dev` and then straight to `main` (`git push origin dev:main`) on the owner's say-so. CI and the server's own
@@ -874,6 +888,11 @@ still open, section 6).
 
 Never claim any of these works until a real call shows it.
 
+**Added 2026-12-14, live on the sites, not clicked through in a browser by Claude**
+- Admin screens: What people do, plan and top-up approval on an organization's Requests tab, password setting, the Studio/Admin account tabs.
+- Studio: the tour that points at menu items, the plan cards' highlight, "Billing and top-ups" opening Billing.
+- Adding a real Plivo number with the new ownership check.
+
 **New 2026-12-13, all of it live and none of it heard on a call**
 - **The three voices** (meera, ritika, aman) have never spoken on a call; only the preview files were listened to. **A failover to the backup
   provider loses the chosen voice**: the backup speaks in its own.
@@ -1008,6 +1027,13 @@ Never claim any of these works until a real call shows it.
   made on it. Silence follow-up is now ON for Studio calls by default (10s, twice, then a goodbye and hang-up).
 
 ## 6. Open work, in the owner's order
+
+**From 2026-12-14 (before the older list below):**
+1. Confirm the server updated; then check the admin screens and add one real number.
+2. Admin accounts: create the other two; on live, the server's `ADMIN_EMAILS` must include them.
+3. Owner to decide on a separate Supabase project for local testing (local uses no Supabase; do not point it at the live one).
+4. Admin hardening, not built: a second sign-in step, a record of what admins read, and limits on one admin resetting another.
+5. Custom plans are not started by Approve (set terms on the organization page); a mid-month plan change adds no minutes.
 
 **Newest, from 2026-12-13 (do these first):**
 1. **Make one real call** and listen: the published voice, the background sound, backchanneling, and whether the call now ends on its own after
@@ -2936,3 +2962,13 @@ committing**: a non-string voice name from the Studio crashed the call at startu
 
 **Published to `main` with the owner's explicit yes, knowing that masking is off live and that migration 036 removes the one-organization-per-number
 rule with the first add still unchecked.** Nothing in this session has been heard on a real call.
+
+## Session 2026-12-13/14: admin control and the approval rule
+
+- **Built test-first:** the admin activity and error views (`audit_log.user_id`, migration 037), approval of plan choices (038 backfills waiting ones),
+  ownership proof for phone numbers, admin-set passwords, unmasked numbers for admins, truthful local health check, tour and plans page changes.
+- **Security audit result:** top-ups and locked organizations were already safe, including by API key (an earlier suspicion there was wrong). Two real
+  gaps were closed: a plan choice reached no admin, and a number could be added without proof.
+- **Checks at push:** voice 1230 passed, backend 1168 passed (34 skipped), website 146, CI green. One website test (`theme.test.js`) fails on this
+  Mac only because the folder path has a space.
+- **No real phone call** has tested any voice change from 2026-12-13 beyond those in section 1.
