@@ -12,7 +12,24 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
-Last updated: 2026-12-13. **Newest, read first: work on `dev`; merging `dev` into `main` publishes everything.** This replaces the "Redeploy today" and
+Last updated: 2026-12-13 (night). **Newest, read first: what the caller hears is now the agent's own, and it is live.**
+
+- **Published** as `94e0e65`, pushed to `dev` and then straight to `main` (`git push origin dev:main`) on the owner's say-so. CI and the server's own
+  5-minute timer do the rest; the run was not watched (`gh` prints nothing in this sandbox, so read Actions in a browser).
+- **Live with it, and the owner chose both:** masking is OFF (Aadhaar and PAN stored in full unless `MASKING=on` is set on the server), and migration
+  036 drops the one-organization-per-number rule, with the first add of a number still unchecked against Plivo ownership (a HIGH finding, reported
+  2026-12-13, not fixed).
+- **New in Call settings, per agent, published like everything else:** a **voice** (three Plivo Koyal voices, Hindi and English: `meera`, `ritika`,
+  women, and `aman`, a man) with an instant **Preview** played from `frontend/public/voices/*.wav`, fetched when the Studio loads; and a **background
+  sound** (`none`, `home`, `call_center`), generated in code, no audio file shipped and nothing to resample.
+- **Speech to text is switchable now:** `STT_PROVIDER` takes `deepgram` (still the default), `assemblyai` (live, Hindi and English, the one the owner
+  liked) or `groq` (Whisper, not live). The Mac is on AssemblyAI.
+- **Nothing here has been heard on a real call**: not a voice, not a background sound, not the faster hang-up, not backchanneling.
+- The previous header's publishing instructions still hold, except that `git push origin dev:main` was used instead of a merge.
+
+Previous header follows.
+
+Last updated: 2026-12-13. **Work on `dev`; merging `dev` into `main` publishes everything.** This replaces the "Redeploy today" and
 "a git push does not update them" lines below.
 
 - **Publish:** `git checkout main && git merge dev && git push origin main && git checkout dev`. Allow 10-15 minutes. Pushing `dev` changes nothing live.
@@ -349,6 +366,17 @@ every push and report findings without fixing them; don't ask permission, list i
 
 Do not redo these.
 
+**2026-12-13, real calls from the owner's phone through the Mac (local Studio account, agent `ag_78c60bb4ce72`):**
+- **Plivo Koyal TTS works on a real call** and is fast: first audio 72-93ms median (worst 218), against Smallest meher's 341ms median (worst 768).
+- **AssemblyAI `assemblyai-stt-3-7-realtime-agent` heard the owner far better than Whisper** on the same phone line, and the owner's verdict was
+  "assembly ai is goodd". Its own time to a final transcript: 0.56s median. Deepgram is still the default in code.
+- **Groq Whisper is not good enough here.** `whisper-large-v3` garbled names and Hinglish; `whisper-large-v3-turbo` was faster (caller wait 0.81s
+  median) but worse, and on one call it accepted the WRONG Aadhaar digits and read out the loan anyway.
+- **Caller wait, measured, not like for like** (different prompts and models each time): Whisper turbo + 20b 0.81s; Whisper large-v3 + 20b 1.56s;
+  AssemblyAI + 120b 2.50s; AssemblyAI + 20b with a broken prompt 3.42s.
+- **A prompt naming a tool the agent does not have loses the call.** Call `03e76a48`: the prompt said `check_policy`, Groq refused it on every turn,
+  the filler played three times and the caller heard the failure apology. CLAUDE.md already warned about this.
+
 - Scaffold, CI file, `.env.example`, `CLEANROOM.md`, clean-room setup.
 - `scripts/check_providers.py`: Deepgram STT, Deepgram Aura TTS, Groq LLM OK
   with real keys.
@@ -403,8 +431,9 @@ Do not redo these.
 
 ## 2. Repository state
 
-Branch `main`, remote `origin` = `github.com/ciphera125/KahoAi` (**private**; the
-GitHub API returns 404 unauthenticated and `gh` is not installed). **Claude can read
+Work on branch `dev`; `main` is what deploys (see the newest header). Remote `origin` =
+`github.com/ciphera125/KahoAi`, **public** since the deploy (the server pulls it anonymously).
+`gh` is installed but prints nothing in Claude's sandbox, so read Actions in a browser. **Claude can read
 Actions runs and logs through the owner's logged-in Chrome** (the Claude in Chrome
 tools): open `https://github.com/ciphera125/KahoAi/actions`, screenshot the run list,
 and open a run and then its job to read a failing step's log. Runs take about a minute;
@@ -539,6 +568,16 @@ apps/voice/main.py       build_worker(transport) = the whole pipeline; local mic
 apps/voice/server.py     FastAPI: POST/GET /answer (Plivo XML), WS /ws (audio); token-gated
 apps/voice/tools.py      decorator tool registry; end_call, capture_lead, transfer_to_human, call_webhook
 apps/voice/interruptions.py  which caller sounds may interrupt (words only; backchannel ignored)
+apps/voice/ambience.py   what the caller hears behind the agent: none, home or call_center, generated in code at the
+                         transport's own rate (the agent's Call setting; BACKGROUND_SOUND only when there is no agent)
+apps/voice/backchannel.py  short sounds while the caller talks ("जी", "mm-hmm"); OFF unless BACKCHANNEL=on
+apps/voice/voicemail.py  an outbound call that reached a machine is hung up, following the agent's own
+                         "If an answering machine picks up" setting; Plivo decides the same thing when it dials
+apps/voice/pronunciation.py  PRONUNCIATIONS respells words between the model and the voice (word edges are lookarounds,
+                         not \b: a Devanagari vowel sign is not a word character to `re`)
+apps/voice/koyal_tts.py  Plivo Koyal over its realtime websocket, and VOICES: meera, ritika (women), aman (a man)
+scripts/voice_samples.py  records the Studio's voice previews into frontend/public/voices/*.wav (billed, ~Rs 0.12)
+frontend/src/voicePreviews.js  fetches those three clips when the app loads, so Preview plays at once
 scripts/talk.py          local mic/speaker run, same as apps/voice/main.py
 apps/voice/masking.py    Aadhaar/PAN masking (any 12 digits; AAAAA9999A)
 apps/voice/transcript.py CallTranscript: only writer of call content; masks in write()
@@ -835,6 +874,19 @@ still open, section 6).
 
 Never claim any of these works until a real call shows it.
 
+**New 2026-12-13, all of it live and none of it heard on a call**
+- **The three voices** (meera, ritika, aman) have never spoken on a call; only the preview files were listened to. **A failover to the backup
+  provider loses the chosen voice**: the backup speaks in its own.
+- **The background sounds** have never been heard on a call, only as generated samples. They go into the recording too.
+- **Backchanneling** is on on the Mac and off everywhere else, and has never run on a call: the agent's own sound reaches our speech recognition
+  and the interruption rules, and nobody has measured what that does.
+- **Hanging up on an answering machine** has never fired. Unlike Retell's, it does not hold the greeting back, so the agent has already spoken by
+  the time a machine's words arrive; it only acts in the first 20 seconds.
+- **The faster hang-up after goodbye** (quiet for 2s, 8s at most) has not been heard. Why the graceful end gets stuck at all is still unknown; this
+  only makes the backstop act sooner.
+- **PRONUNCIATIONS is empty**: nobody has said how "Kaho" should sound.
+- **Masking is off on the live server** unless `MASKING=on` was set there, and nobody has checked that it was.
+
 **Supabase (new 2026-11-03)**
 - Leads-to-Supabase and recordings-to-Supabase have never run on a real phone call, only directly
   (a script calling `studio_link.report_lead`/`recording_upload.upload_recording`) and through the
@@ -956,6 +1008,16 @@ Never claim any of these works until a real call shows it.
   made on it. Silence follow-up is now ON for Studio calls by default (10s, twice, then a goodbye and hang-up).
 
 ## 6. Open work, in the owner's order
+
+**Newest, from 2026-12-13 (do these first):**
+1. **Make one real call** and listen: the published voice, the background sound, backchanneling, and whether the call now ends on its own after
+   "goodbye". Then compare `scripts/latency_summary.py` with the numbers in section 1.
+2. **The owner's agent is on the wrong prompt.** Published version 8 of `ag_78c60bb4ce72` is a policy-support prompt that calls `check_policy`, a
+   tool it does not have. Either delete that line or build the tool. Until then every call on it fails the same way.
+3. **Ask the owner how "Kaho" should sound**, then set `PRONUNCIATIONS` (and consider a Plivo pronunciation dictionary, still never created).
+4. **Decide on masking live** (`MASKING=on` on the server) and on the first-add check for a shared Plivo number (HIGH, reported, not fixed).
+5. Consider AssemblyAI as the default speech to text, with Deepgram as the backup: there is no second speech provider on a call at all today, so
+   if AssemblyAI dies mid-call the caller hears nothing.
 
 **Ready for when the owner has Plivo (the owner is doing the Plivo setup themselves; give
 Claude the auth id/token, number and tunnel and item 1 starts).** Also needed for the new
@@ -2840,3 +2902,37 @@ single cause found); ask which page, then profile it.
   CI jobs for backend and websites, the website upload job. CI needed Supabase's roles and an empty `backend/.env` for the backend tests.
 - Owner created the Cloudflare token and the two GitHub secrets. Mac's local services restarted on the `kaho_dev` database.
 
+
+## Session 2026-12-13: Koyal, the speech-to-text search, and what the caller hears
+
+Long session, all of it on `dev`, published to `main` at the end as `94e0e65`.
+
+**Plivo Koyal TTS, built to the owner's written spec.** `apps/voice/koyal_tts.py` over Plivo's realtime websocket, with 20 tests and a sample
+script; Deepgram/Smallest untouched as the default until the owner switched the Mac. Fallback on any Koyal error, never a silent call. Measured on
+real calls: first audio 72-93ms median against Smallest meher's 341ms. Still not done from that spec: the pronunciation dictionary (the owner has
+never said how "Kaho" should sound) and a same-script comparison against meher.
+
+**Speech to text, searched and switched three times in one evening.** The owner asked for something free and good at Hindi. Groq Whisper
+(`large-v3`, then `turbo`) was tried on real calls and was worse, not better: garbled names, and on one call it accepted the wrong Aadhaar digits
+and the model read out the loan anyway. AssemblyAI's `assemblyai-stt-3-7-realtime-agent` ($0.45/hr, $50 free credit ~ 111 hours) heard the owner
+properly and is what the Mac runs now. Pipecat 1.12 does not know that model's name, so `main.py` adds it to the family or the Hindi/English
+steering is silently dropped.
+
+**What the caller hears is now the agent's own.** Call settings grew a **voice** (three Koyal voices, two women and a man, read from Plivo's own
+list) with a Preview that plays a recorded clip fetched at start-up, and a **background sound** (none / home / call_center) generated in code.
+Both publish like every other setting. `server.from_agent()` is now the one place a published setting becomes a call argument, with a test that
+`build_worker` takes each name, because the risk the owner named was a setting that saves, publishes and then quietly does nothing.
+
+**Also built:** a faster hang-up after goodbye (quiet for 2s, 8s at most, after two calls sat open for 8s of silence); backchanneling, off by
+default; hanging up on an answering machine, following the agent's existing setting; `PRONUNCIATIONS`; masking turned off by the owner's decision;
+local recordings playable without Supabase; one Plivo number usable by more than one organization.
+
+**Checks:** voice suite 1221 passed, backend 1144 passed (34 skipped), ruff and eslint clean, the Studio builds. A developer's own `.env` was
+leaking into the test run; `tests/conftest.py` now pins the new settings off.
+
+**Break-it pass on the new code:** hostile voice names, sound names, 10,000-character values, path traversal, null bytes, empty/odd/huge audio
+chunks, a flood of interim transcripts, regex characters in a pronunciation rule. One real bug found **in the new code and fixed before
+committing**: a non-string voice name from the Studio crashed the call at startup. The rest held.
+
+**Published to `main` with the owner's explicit yes, knowing that masking is off live and that migration 036 removes the one-organization-per-number
+rule with the first add still unchecked.** Nothing in this session has been heard on a real call.
