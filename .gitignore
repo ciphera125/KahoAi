@@ -43,3 +43,12 @@ data/
 
 # Cloudflare upload tool cache
 .wrangler/
+
+# Our own working notes: plans, decisions, the deployment runbook and the
+# competitor comparison. They stay on the owner's Mac; the repo is public.
+# HANDOFF.md is deliberately NOT here (the owner asked to keep it, 2026-12-13).
+CLAUDE.md
+CLEANROOM.md
+PROGRESS.md
+docs/COMPETITIVE.md
+docs/DEPLOYMENT.md
