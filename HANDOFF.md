@@ -12,6 +12,14 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-15. **Newest, read first: no code changed this session; it was a research answer on AssemblyAI TTS. `dev` is clean and level with `origin/dev` (`c0fbf18` plus this handoff). `main` is NOT touched and is behind `dev`.**
+
+- **Decision (owner asked, research only):** stay on Plivo Koyal; do not switch to AssemblyAI TTS-1.1. Koyal is $0.0065 (INR 0.65) per 1,000 characters, AssemblyAI $0.015 (about 2.3x); Koyal first audio measured 72-93ms on our real call, AssemblyAI's ~90ms is its own claim and it hosts in US/EU only (no India region found), so expect extra delay from Mumbai.
+- **Unknown, would need a listening test:** AssemblyAI Hindi was added in TTS-1.1 on 2026-12-09; nothing found on Hinglish mixing. It has no pronunciation dictionary or speed control yet and watermarks all audio. It would also put speech-to-text and voice on one supplier.
+- **If revisited:** play five real lines (Hinglish, a rupee amount, a phone number, "KahoAI") in AssemblyAI's playground against Meera; only if clearly better, measure delay from Mumbai, then write an adapter like `koyal_tts.py`. Nothing was written or measured here.
+
+Previous header follows.
+
 Last updated: 2026-12-14. **Newest, read first: `main` is at `25e9c20`, CI passed (all four jobs) and both websites serve it.**
 
 - **Not confirmed:** that the server pulled `25e9c20` (its 5-minute timer; not visible from outside). Check: admin site, "What people do" loads.
@@ -2972,3 +2980,8 @@ rule with the first add still unchecked.** Nothing in this session has been hear
 - **Checks at push:** voice 1230 passed, backend 1168 passed (34 skipped), website 146, CI green. One website test (`theme.test.js`) fails on this
   Mac only because the folder path has a space.
 - **No real phone call** has tested any voice change from 2026-12-13 beyond those in section 1.
+
+## Session 2026-12-15: AssemblyAI TTS question
+
+- **No code, no tests.** Web research only: AssemblyAI-TTS-1.1 vs Plivo Koyal (price, latency, languages, hosting). Verdict and the listening test to run are in the header.
+- **Nothing pushed to `main`.** Only `dev` was pushed; publishing to `main` waits for the owner's say-so.
