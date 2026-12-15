@@ -12,6 +12,17 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-16. **Newest, read first: no product code changed. Two reports and one honest readiness answer; two decisions are waiting on the owner.**
+
+- **Reports are private, on the owner's Mac only, not in this public repo:** `~/.kaho/cost-report/` (cost per call minute, with a per-call CSV) and
+  `~/.kaho/tool-accuracy/report.md` (how tools work, real examples, causes, proposed fixes, 20-scenario test plan).
+- **Waiting on the owner:** (1) which one use case the 20 test scenarios cover; (2) approval for a small Groq spend to run them on gpt-oss-20b and 120b.
+  No tool-call fix is to be applied before the owner approves it.
+- **To tighten the cost report, the owner exports:** speech, voice and model usage from each provider's console, and the domain invoice.
+- **Not read:** live-server call logs and live agents' tool lists.
+
+Previous header follows.
+
 Last updated: 2026-12-15. **Newest, read first: no code changed this session; it was a research answer on AssemblyAI TTS. `dev` is clean and level with `origin/dev` (`c0fbf18` plus this handoff). `main` is NOT touched and is behind `dev`.**
 
 - **Decision (owner asked, research only):** stay on Plivo Koyal; do not switch to AssemblyAI TTS-1.1. Koyal is $0.0065 (INR 0.65) per 1,000 characters, AssemblyAI $0.015 (about 2.3x); Koyal first audio measured 72-93ms on our real call, AssemblyAI's ~90ms is its own claim and it hosts in US/EU only (no India region found), so expect extra delay from Mumbai.
@@ -2985,3 +2996,10 @@ rule with the first add still unchecked.** Nothing in this session has been hear
 
 - **No code, no tests.** Web research only: AssemblyAI-TTS-1.1 vs Plivo Koyal (price, latency, languages, hosting). Verdict and the listening test to run are in the header.
 - **Nothing pushed to `main`.** Only `dev` was pushed; publishing to `main` waits for the owner's say-so.
+
+## Session 2026-12-16: readiness, cost per minute, tool-call accuracy
+
+- **No product code, env file or live service changed; no tests run.** Live database, telephony records and cloud bill were read only.
+- **Readiness answer:** fit for a hand-held pilot with a few customers, not yet for public sale or regulated industries.
+- **Cost report** and **tool-call accuracy report** written to `~/.kaho/` (see the header). Both use test calls only, and parts are estimates.
+- **Next:** owner picks the use case and approves the spend; then run the scenarios, then propose fixes for approval, test first.
