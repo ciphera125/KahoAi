@@ -3,6 +3,9 @@ import { db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js"
 import * as Agent from "../src/models/Agent.js";
 import { fill, namesOf, offered } from "../src/models/variables.js";
 
+// Always a day still to come: a payment date in the past is refused, and a fixed one became the past on 2026-12-16.
+const PAY_DAY = `${new Date().getFullYear() + 1}-12-15`;
+
 beforeEach(freshDb);
 
 const NOW = new Date("2026-11-09T10:00:00Z"); // Monday, 3:30 pm India time
@@ -41,12 +44,12 @@ describe("filling a prompt in before the call", () => {
     await internal("put", `/internal/v1/calls/${callId}`)
       .send({ status: "answered", peer: "+919876543210", ours: OURS, agent_id: a.id });
     await internal("post", `/internal/v1/calls/${callId}/answers`)
-      .send({ field_key: "payment_date", said: "2026-12-15", turn: 1, confirmed: true });
+      .send({ field_key: "payment_date", said: PAY_DAY, turn: 1, confirmed: true });
 
     const out = await fill(
       "Hello {{customer_name}}, about your {{detail.loan_amount}} loan, due {{answer.payment_date}}.",
       { orgId: c.org_id ?? (await b.get("/api/me")).body.org_id, contactId: c.id, now: NOW });
-    expect(out).toBe("Hello Ravi Kumar, about your 250000 loan, due 2026-12-15.");
+    expect(out).toBe(`Hello Ravi Kumar, about your 250000 loan, due ${PAY_DAY}.`);
   });
 
   it("says the date and time in India, and names the agent", async () => {
