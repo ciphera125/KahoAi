@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --test 'src/**/*.test.js'"
+    "test": "node ../scripts/capped.mjs node --test --test-timeout=30000 'src/**/*.test.js'"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import vm from "node:vm";
 import { readTheme, THEME_KEY, toggleTheme } from "./theme.js";
@@ -94,10 +95,10 @@ test("no colour is written outside tokens.css: styles.css and the components onl
     for (const f of readdirSync(dir)) {
       const p = join(dir, f);
       if (statSync(p).isDirectory()) walk(p);
-      else if (/\.jsx?$/.test(f) && !/\.test\.js$/.test(f) && f !== "logo.jsx") files.push(p);
+      else if (/\.jsx?$/.test(f) && !/\.test\.jsx?$/.test(f) && f !== "logo.jsx") files.push(p);
     }
   };
-  walk(new URL(".", here).pathname);
+  walk(fileURLToPath(new URL(".", here))); // not .pathname: a space in the folder's name would become %20
   const hex = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])/;
   const offenders = files.filter((f) => hex.test(readFileSync(f, "utf8")));
   assert.deepEqual(offenders, [], "components with a hex colour");
