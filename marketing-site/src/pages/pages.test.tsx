@@ -122,6 +122,25 @@ describe("header", () => {
   });
 });
 
+// Clients see the Studio only after a demo, so the marketing site never links to it: no Log in,
+// no Sign up, no app. or admin. address, and no /dashboard, which is a 404 here (owner, 2026-12-19).
+describe("no way into the Studio from the marketing site", () => {
+  for (const path of ["/", "/features", "/book-a-call", "/privacy", "/terms"]) {
+    test(`${path}: no Studio link, no sign-in wording`, () => {
+      const html = render(path);
+      expect(html).not.toMatch(/(app|admin)\.kahoai\.in/);
+      expect(html).not.toContain('href="/dashboard"');
+      expect(html).not.toContain("data-studio");
+      expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(Log in|Sign in|Sign up|Create an account)\b/);
+    });
+  }
+  test("the footer's Get started leads to the demo booking page, and the Studio column is gone", () => {
+    const foot = render("/").slice(render("/").indexOf('class="end band"'));
+    expect(foot).toMatch(/<a class="btn btn-dawn" href="\/book-a-call">Get started/);
+    expect(foot).not.toContain("<h4>Studio</h4>");
+  });
+});
+
 describe("features page", () => {
   test("eight blocks in order, then the CTA band and footer", () => {
     const html = render("/features");
