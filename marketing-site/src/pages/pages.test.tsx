@@ -78,12 +78,18 @@ describe("home", () => {
       expect(body, path).not.toMatch(/(\bRs\.?|₹)\s*\d|per minute/i);
     }
   });
-  test("footer shows the email and both phone numbers under the buttons", () => {
+  // Owner, 2026-12-19: the email and both numbers live under a "Contact us" heading in the footer
+  // columns, each clickable, and no longer in a row under the buttons.
+  test("footer: email and both phone numbers are under Contact us, not under the buttons", () => {
     const html = render("/");
     const foot = html.slice(html.indexOf('class="end band"'));
-    expect(foot).toContain('href="mailto:hello@kaho.ai"');
-    for (const n of ["9343602016", "8295577277"]) expect(foot).toContain(`href="tel:+91${n}"`);
-    expect(foot.indexOf("Compare plans")).toBeLessThan(foot.indexOf("9343602016"));
+    const contact = foot.slice(foot.indexOf("<h4>Contact us</h4>"));
+    expect(foot).toContain("<h4>Contact us</h4>");
+    expect(contact.slice(0, contact.indexOf("</div>"))).toMatch(
+      /<a href="mailto:hello@kaho\.ai">hello@kaho\.ai<\/a><a href="tel:\+919343602016">9343602016<\/a><a href="tel:\+918295577277">8295577277<\/a>/,
+    );
+    expect(foot).not.toContain('class="contact');
+    expect(foot.indexOf("9343602016")).toBeGreaterThan(foot.indexOf('class="foot"'));
   });
   test("book a call page explains what happens on the call", () => {
     expect(render("/book-a-call")).toContain("On the call we will show you a live demo, recommend the right plan for your call volume and share pricing.");
@@ -99,6 +105,22 @@ describe("home", () => {
   test("every footer link target exists on the home page", () => {
     const html = render("/");
     for (const id of ["how", "features", "pricing", "faq"]) expect(html).toContain(`id="${id}"`);
+  });
+  // A bare "#how" only works on the home page: from /features it went nowhere (seen live, 2026-12-19).
+  test("every footer link works from every page: home sections as /#id, real pages, mail or phone", () => {
+    const home = render("/");
+    const pages = new Set(["/features", "/book-a-call"]);
+    for (const path of ["/", "/features", "/book-a-call", "/privacy", "/terms"]) {
+      const html = render(path);
+      const foot = html.slice(html.indexOf('class="end band"'));
+      const hrefs = [...foot.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+      expect(hrefs.length, path).toBeGreaterThan(5);
+      for (const h of hrefs) {
+        if (h.startsWith("/#")) expect(home, `${path}: ${h}`).toContain(`id="${h.slice(2)}"`);
+        else expect(pages.has(h) || /^mailto:|^tel:\+91\d{10}$/.test(h), `${path}: ${h}`).toBe(true);
+      }
+    }
+    expect(home).not.toContain("Trust and safety");
   });
   test("the footer comes right after the marigold CTA band", () => {
     const html = render("/");

@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Button } from "./ui";
 import { track } from "../lib/track";
 import { Icon } from "./Icon";
+import { sectionOnThisPage } from "../lib/nav";
 
 // The parrot mark the site already used, unchanged.
 export function Logo() {
@@ -44,11 +45,18 @@ export function Header() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // A second click on How it works (address already /#how) changes nothing for the router, so scroll
+  // here; on the next frame, once the mobile menu has closed and the page below has moved up.
+  const scrollIfHere = (to: string) => {
+    const id = sectionOnThisPage(to, pathname);
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+  };
+
   const links = (cls: string) =>
     LINKS.map((l) => {
       const on = isActive(l.to, pathname, hash);
       return (
-        <Link key={l.to} to={l.to} onClick={close} className={`${cls}${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>
+        <Link key={l.to} to={l.to} onClick={() => { close(); scrollIfHere(l.to); }} className={`${cls}${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>
           {l.label}
         </Link>
       );
