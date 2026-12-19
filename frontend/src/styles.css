@@ -2,6 +2,7 @@
    Every colour comes from tokens.css (dark by default, light on request); this file only says how
    things are laid out and which token each part uses. Shared with the admin site (admin/src/main.jsx). */
 @import "./tokens.css";
+@import "./components/motion/motion.css";
 
 /* ============ base ============ */
 * { box-sizing: border-box; }

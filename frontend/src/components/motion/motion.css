@@ -1,0 +1,79 @@
+/* The shared motion components (src/components/motion). Colours come from tokens.css, like everything else. Only transform
+   and opacity move. The rule at the end of styles.css stops all CSS animation for anyone who asked for less motion. */
+
+/* words that swap inside a button, stacked so its size is always that of the longest */
+.mo-stack { position: relative; z-index: 1; display: inline-grid; }
+.mo-stack > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.mo-stack > span.off { opacity: 0; transform: translateY(4px); pointer-events: none; }
+
+/* switch */
+.switch.mo-switch span::after { content: none; }
+.mo-knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--knob); box-shadow: var(--shadow-sm); }
+.mo-switch:has(input:disabled) { opacity: .5; }
+.mo-switch input:disabled { cursor: not-allowed; }
+
+/* hold to confirm */
+.mo-hold { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mo-hold-fill { position: absolute; inset: 0; background: var(--text); opacity: .28; transform: scaleX(0); transform-origin: left; transition: transform 180ms var(--ease); }
+.mo-hold.holding .mo-hold-fill { transform: scaleX(1); transition: transform var(--hold) linear; }
+
+/* magnetic */
+.mo-magnet, .mo-magnet-in { display: inline-flex; }
+
+/* tabs: the marker is drawn by the chosen tab and slides between them */
+.mo-tabs button { position: relative; }
+.mo-tab-text { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
+.mo-marker { position: absolute; pointer-events: none; }
+.seg.mo-tabs button.on { border-bottom-color: transparent; }
+.mo-line { left: 0; right: 0; bottom: -2px; height: 2px; background: var(--accent); }
+.mo-box { inset: 0; border-radius: 4px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+.tabs.mo-tabs button.on { background: transparent; box-shadow: none; }
+.chips.mo-tabs .chip.on { background: transparent; border-color: transparent; }
+.mo-box.chip-on { inset: -1px; border-radius: var(--r-md); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
+
+/* skeleton to content */
+.mo-handoff { position: relative; }
+.mo-handoff > .mo-wait:not(:only-child) { position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; }
+.mo-bone { position: relative; display: block; flex: none; overflow: hidden; max-width: 100%; border-radius: 4px; background: var(--border); }
+.mo-bone::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 10%, transparent), transparent); animation: mo-shimmer 1.4s ease-in-out infinite; }
+@keyframes mo-shimmer { 60%, 100% { transform: translateX(100%); } }
+.mo-row { display: grid; align-items: center; column-gap: var(--s4); padding: 0 var(--s5); border-bottom: 1px solid var(--border); }
+.mo-row:last-child { border-bottom: 0; }
+.mo-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mo-card { display: flex; flex-direction: column; gap: 12px; }
+.mo-chat { display: flex; flex-direction: column; gap: 10px; padding: var(--s4); }
+.mo-bars { display: flex; align-items: flex-end; gap: 6px; }
+.mo-bars .mo-bone { flex: 1; }
+
+/* button to progress */
+.mo-job { position: relative; display: inline-flex; }
+.mo-progress { position: relative; overflow: hidden; }
+.mo-progress[data-phase="busy"] { cursor: progress; }
+.mo-progress[data-phase="busy"]:active { transform: none; }
+.mo-bar { position: absolute; inset: 0; background: currentColor; opacity: .2; transform-origin: left; transition: transform var(--base) var(--ease); }
+.mo-bar.moving { width: 40%; animation: mo-along 1.1s ease-in-out infinite; }
+@keyframes mo-along { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* menus that grow from their button */
+.menu.mo-panel { animation: none; outline: none; }
+.mo-panel.start { right: auto; left: 0; }
+.mo-panel.up { top: auto; bottom: calc(100% + 6px); }
+.mo-panel [role="menuitem"]:focus-visible { outline-offset: -2px; background: var(--hover); }
+
+/* search that opens from its icon */
+.mo-search { position: relative; display: flex; justify-content: flex-end; width: var(--w); max-width: 100%; height: 36px; }
+.mo-search-open { height: 36px; padding: 0 10px; gap: 8px; color: var(--text-2); background: transparent; border-color: transparent; }
+.mo-search-open:hover { color: var(--text); background: var(--hover); }
+.mo-search kbd { padding: 2px 5px; font: 500 11px/1.2 var(--sans); color: var(--text-3); border: 1px solid var(--border-strong); border-radius: 4px; }
+@media (hover: none) { .mo-search kbd { display: none; } }
+.mo-search-box { position: relative; width: 100%; }
+.mo-search-bg { position: absolute; inset: 0; border: 1px solid var(--focus); border-radius: var(--r-md); background: var(--input); transform-origin: right; }
+.mo-search-in { position: relative; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 6px 0 10px; color: var(--text-3); }
+.mo-search-in svg.i { width: 16px; height: 16px; }
+.mo-search-in input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
+.mo-search-in input::-webkit-search-cancel-button { display: none; }
+.mo-search-in .icon-btn { width: 26px; height: 26px; }
+.mo-search-box:focus-within .mo-search-bg { box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+
+/* nothing pretends to be part-way when it cannot move */
+@media (prefers-reduced-motion: reduce) { .mo-bar.moving, .mo-bone::after { display: none; } }
