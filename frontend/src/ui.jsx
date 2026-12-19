@@ -144,7 +144,7 @@ export function Menu({ items }) {
   }, [open]);
   return (
     <div className="menu-wrap" ref={ref}>
-      <button type="button" className="icon-btn" title="More" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}>
+      <button type="button" className="icon-btn more-btn" title="More" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}>
         <Icon name="dots" />
       </button>
       {open && (

@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js";
 import * as Agent from "../src/models/Agent.js";
 
+// Always a day still to come: a payment date in the past is refused, and a fixed one became the past on 2026-12-16.
+const PAY_DAY = `${new Date().getFullYear() + 1}-12-15`;
+
 beforeEach(freshDb);
 
 const FIELDS = [
@@ -98,14 +101,14 @@ describe("saving what the caller said", () => {
     const b = await owner();
     const a = await agentWithFields(b);
     const { callId, contact } = await callFor(b, a);
-    const r = await save(callId, { field_key: "payment_date", said: "15 December 2026", turn: 4, confirmed: true });
+    const r = await save(callId, { field_key: "payment_date", said: `15 December ${PAY_DAY.slice(0, 4)}`, turn: 4, confirmed: true });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ ok: true, value: "2026-12-15" });
+    expect(r.body).toMatchObject({ ok: true, value: PAY_DAY });
 
     const { rows } = await db.query("SELECT * FROM call_answers WHERE call_id = $1", [callId]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ field_key: "payment_date", value: "2026-12-15", label: "Payment date",
-      kind: "date", raw_text: "15 December 2026", source: "tool_call", contact_id: contact.id });
+    expect(rows[0]).toMatchObject({ field_key: "payment_date", value: PAY_DAY, label: "Payment date",
+      kind: "date", raw_text: `15 December ${PAY_DAY.slice(0, 4)}`, source: "tool_call", contact_id: contact.id });
     expect(rows[0].org_id).toMatch(/^org_/);
   });
 

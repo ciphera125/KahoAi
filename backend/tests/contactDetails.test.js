@@ -2,6 +2,9 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { app, db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js";
 
+// Always a day still to come: a payment date in the past is refused, and a fixed one became the past on 2026-12-16.
+const PAY_DAY = `${new Date().getFullYear() + 1}-12-15`;
+
 beforeEach(freshDb);
 
 const CALL = "33333333-3333-3333-3333-333333333333";
@@ -45,9 +48,9 @@ describe("what the agent can look up about the person it is calling", () => {
     await b.patch(`/api/agents/${a.id}`).send({ settings: { capture_fields: [{ label: "Payment date", kind: "date" }] } });
     await publish(b, a.id);
     await internal("post", `/internal/v1/calls/${CALL}/answers`)
-      .send({ field_key: "payment_date", said: "2026-12-15", turn: 1, confirmed: true });
+      .send({ field_key: "payment_date", said: PAY_DAY, turn: 1, confirmed: true });
     const r = await lookUp();
-    expect(r.body.answers).toEqual({ payment_date: "2026-12-15" });
+    expect(r.body.answers).toEqual({ payment_date: PAY_DAY });
     expect(r.body.contact_id).toBeUndefined(); // nothing internal for the agent to read out
   });
 
