@@ -7,6 +7,7 @@ import { loadSetupCounts, overviewTiles, setupSteps } from "../overview.js";
 import { dayWord } from "../time.js";
 import { EmptyState, fmtDur, Icon, OutcomePill, plural, SkeletonRows, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
+import { Handoff, TilesSkeleton } from "../components/motion/Skeleton.jsx";
 
 export default function Dashboard() {
   const toast = useToast();
@@ -64,7 +65,7 @@ export default function Dashboard() {
         </div>
       </header>
       <Setup counts={counts} />
-      {!d ? <div className="kpi-grid" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="kpi-tile sk-tile"><i className="sk sk-a" /><i className="sk sk-v" /><i className="sk sk-c" /></div>)}</div> : (
+      <Handoff ready={!!d} skeleton={<TilesSkeleton />}>{() => (
         <div className="kpi-grid">
           {tiles.map((tile) => {
             const body = (
@@ -78,7 +79,7 @@ export default function Dashboard() {
             return tile.to ? <Link className="kpi-tile kpi-link" key={tile.key} to={tile.to}>{body}</Link> : <div className="kpi-tile" key={tile.key}>{body}</div>;
           })}
         </div>
-      )}
+      )}</Handoff>
       <div className="section-label">Activity</div>
       <div className="grid-2 dash-charts">
         <div className="card">

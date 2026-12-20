@@ -2,7 +2,9 @@ import { can, useMe } from "../auth.jsx";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { get, post } from "../api.js";
-import { EmptyState, Info, Icon, Modal, plural, Spinner, usePaged, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, plural, usePaged, useToast } from "../ui.jsx";
+import { Handoff, CardsSkeleton } from "../components/motion/Skeleton.jsx";
+import { Magnetic } from "../components/motion/Magnetic.jsx";
 
 // What the agent's language setting means on a call (the setting itself is chosen on the agent's Call settings).
 const LANGUAGE_WORDS = { auto: "Follows the caller's language", english: "English", hindi: "Hindi", mix: "Hinglish" };
@@ -15,14 +17,13 @@ export default function Agents() {
   const [creating, setCreating] = useState(false);
   useEffect(() => { get("/api/agents").then(setAgents).catch((e) => toast(e.message, true)); }, []);
   const [shown, pager] = usePaged(agents ?? [], 10);
-  if (!agents) return <Spinner />;
   return (
     <section>
       <header className="page">
         <div><h1>Agents<Info text="An agent is the AI voice that makes and answers your calls. It has a written brief (prompt), tools it may use, a voice and a language. Make one per job." /></h1><div className="sub">Each agent has its own prompts, tools and call settings. Make one per job, like EMI reminders.</div></div>
-        {can(me, "agents.edit") && <div className="head-actions"><button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button></div>}
+        {can(me, "agents.edit") && <div className="head-actions"><Magnetic><button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button></Magnetic></div>}
       </header>
-      {agents.length === 0 ? (
+      <Handoff ready={!!agents} skeleton={<CardsSkeleton />}>{() => agents.length === 0 ? (
         <div className="card"><EmptyState icon="agent" title="Make your first agent"
           action={can(me, "agents.edit") ? <button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button> : null}>
           An agent is the voice on your calls. Make one for each kind of call, like EMI reminders.</EmptyState></div>
@@ -55,7 +56,7 @@ export default function Agents() {
             </div>
           ))}
         </div>
-      )}
+      )}</Handoff>
       {pager}
       {creating && <NewAgent onClose={() => setCreating(false)} onCreated={(a) => navigate(`/agents/${a.id}`)} />}
     </section>

@@ -7,6 +7,7 @@ import { serverView } from "../../../frontend/src/paginate.js";
 import { Modal, Pager, Spinner, useConfirm, useToast, ago } from "../../../frontend/src/ui.jsx";
 import { Head, useDebounced } from "../parts.jsx";
 import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
+import { Handoff, RowsSkeleton } from "../../../frontend/src/components/motion/Skeleton.jsx";
 
 export default function People() {
   const toast = useToast();
@@ -50,7 +51,7 @@ export default function People() {
       <div className="card list">
         <div className="list-bar"><input type="search" value={q} placeholder="Search by name or e-mail" aria-label="Search people" onChange={(e) => setQ(e.target.value)} />
           <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} found` : ""}</span></div>
-        {!d ? <Spinner /> : d.users.length === 0 ? <div className="empty">Nobody matches.</div> : (
+        <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.users.length === 0 ? <div className="empty">Nobody matches.</div> : (
           <div className="table-wrap"><table className="rows"><thead><tr><th>Person</th><th>Organizations</th><th>Last signed in</th><th>Account</th><th /></tr></thead>
             <tbody>{d.users.map((u) => (
               <tr key={u.id}><td><b>{u.name}</b><div className="hint">{u.email}</div></td>
@@ -59,7 +60,7 @@ export default function People() {
                 <td><span className={`pill ${u.disabled ? "failed" : "active"}`}>{u.disabled ? "Switched off" : "On"}</span></td>
                 <td><div className="row-actions"><button type="button" className="ghost small-btn" onClick={() => toggle(u)}>{u.disabled ? "Switch on" : "Switch off"}</button>
                   <button type="button" className="ghost small-btn" onClick={() => setChanging({ who: u, admin: false })}>Reset password</button></div></td></tr>))}</tbody></table></div>
-        )}
+        )}</Handoff>
       </div>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
       </>)}

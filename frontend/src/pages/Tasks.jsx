@@ -5,8 +5,10 @@ import CallDetail from "../components/CallDetail.jsx";
 import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import { dueState } from "../toolCalls.js";
-import { EmptyState, Icon, Info, Modal, Pager, Spinner, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Icon, Info, Modal, Pager, useConfirm, useToast } from "../ui.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { RowsSkeleton } from "../components/motion/Skeleton.jsx";
+import { SearchExpand } from "../components/motion/SearchExpand.jsx";
 
 // What needs doing first: overdue, then today. The counts come from the server and cover every task.
 const RANGES = [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["this_week", "This week"], ["yesterday", "Yesterday"]];
@@ -96,14 +98,12 @@ export default function Tasks() {
       <div className="task-filters">
         <span className="filter-label">Show<Info text="Still to do, finished, or both." /></span>
         <GlideTabs kind="choice" label="Show" items={STATUSES.map(([v, l]) => [v, l, statusCount(v)])} value={status} onChange={(v) => { setStatus(v); setPage(1); }} />
-        <div className="call-search" style={{ marginLeft: "auto", minWidth: 220 }}>
-          <Icon name="search" />
-          <input type="search" value={text} maxLength={100} placeholder="Find a task or a person" aria-label="Find a task or a person" title="Searches what the task says and the person it belongs to"
-            onChange={(e) => setText(e.target.value)} />
+        <div style={{ marginLeft: "auto" }} title="Searches what the task says and the person it belongs to">
+          <SearchExpand label="Find a task or a person" placeholder="Find a task or a person" value={text} onChange={setText} />
         </div>
       </div>
 
-      {!data && <Spinner />}
+      {!data && <RowsSkeleton cols="28px minmax(0,1fr) 120px" />}
       {data && data.items.length === 0 && <div className="card">{q
         ? <EmptyState kind="search" title="No task matches that">Search looks through each task's title and the person it is for.</EmptyState>
         : <EmptyState icon="check" title={range === "overdue" && status === "pending" ? "Nothing is overdue" : range === "today" && status === "pending" ? "Nothing is due today" : "No tasks here"}>

@@ -1,9 +1,10 @@
 // What organizations have asked Kaho for: plan changes and messages. Answer or dismiss each one; the answer shows up in their Studio.
 import { useState } from "react";
 import { post } from "../api.js";
-import { Modal, Spinner, useToast } from "../../../frontend/src/ui.jsx";
+import { Modal, useToast } from "../../../frontend/src/ui.jsx";
 import { Head, RequestCard, useServerPage } from "../parts.jsx";
 import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
+import { Handoff, RowsSkeleton } from "../../../frontend/src/components/motion/Skeleton.jsx";
 
 const FILTERS = [["open", "Waiting"], ["done", "Answered"], ["dismissed", "Closed"]];
 
@@ -21,9 +22,9 @@ export default function Requests() {
     <section>
       <Head title="Requests" sub="What organizations have asked Kaho for. Approving a plan starts it and adds its minutes, so approve once the payment is in. Top-ups are approved under Top-ups or on the organization's page." />
       <GlideTabs look="chips" kind="choice" label="Which requests" items={FILTERS} value={status} onChange={setStatus} />
-      {!d ? <Spinner /> : d.requests.length === 0 ? <div className="card"><div className="empty">Nothing here.</div></div> : (
+      <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.requests.length === 0 ? <div className="card"><div className="empty">Nothing here.</div></div> : (
         <div className="req-grid">{d.requests.map((r) => <RequestCard key={r.id} r={r} onAnswer={(req, action) => { setAsking({ r: req, action }); setText(""); }} />)}</div>
-      )}
+      )}</Handoff>
       {pager}
       {asking && (
         <Modal title={asking.action === "done" ? "Answer this request" : "Close this request"} onClose={() => setAsking(null)}>

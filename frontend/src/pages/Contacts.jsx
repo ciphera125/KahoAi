@@ -7,9 +7,11 @@ import { useTags } from "../tags.jsx";
 import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import CallContact from "../components/CallContact.jsx";
-import { EmptyState, Info, Icon, initials, Menu, Modal, OutcomePill, Pager, plural, SkeletonRows, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, initials, Menu, Modal, OutcomePill, Pager, plural, useConfirm, useToast } from "../ui.jsx";
 import { Switch } from "../components/motion/Switch.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { Handoff, RowsSkeleton } from "../components/motion/Skeleton.jsx";
+import { SearchExpand } from "../components/motion/SearchExpand.jsx";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -43,7 +45,8 @@ export default function Contacts() {
   }, [page, perPage, q, consent, toast]);
   useEffect(() => { load(); }, [load]);
 
-  const onSearch = (e) => { const v = e.target.value; clearTimeout(debounce.current); debounce.current = setTimeout(() => { setPage(1); setQ(v); }, 250); };
+  const [find, setFind] = useState("");
+  const onSearch = (v) => { clearTimeout(debounce.current); debounce.current = setTimeout(() => { setPage(1); setQ(v); }, 250); };
   const switchTab = (key) => { setTab(key); setPage(1); };
   const tagById = (id) => tags.find((t) => t.id === id);
 
@@ -112,15 +115,15 @@ export default function Contacts() {
             </span>
           )}
           <span className="grow" />
-          <div className="call-search compact"><Icon name="search" /><input type="search" placeholder="Search name, number or tag" aria-label="Search contacts" onChange={onSearch} /></div>
+          <SearchExpand label="Search contacts" placeholder="Search name, number or tag" value={find} onChange={(v) => { setFind(v); onSearch(v); }} />
         </div>
 
         <div className="row head" style={{ gridTemplateColumns: COLS }}>
           <span><input type="checkbox" checked={data?.contacts.length > 0 && selected.size === data?.contacts.length} onChange={toggleAll} aria-label="Select all" /></span>
           <span>Name</span><span>Number</span><span>Tags</span><span>Consent</span><span>Last call</span><span>Call</span><span />
         </div>
-        {!data && <SkeletonRows rows={6} />}
-        {data?.contacts.length === 0 && (q ? (
+        <Handoff ready={!!data} skeleton={<RowsSkeleton cols={COLS} avatar />}>{() => (<>
+        {data.contacts.length === 0 && (q ? (
           <EmptyState kind="search" title="No contacts match that search">Try part of a name, a number, or a tag.</EmptyState>
         ) : tab !== "all" ? (
           <EmptyState icon="person" title={tab === "given" ? "No one is marked Consented yet" : "No one is on Do not call"}>
@@ -133,7 +136,7 @@ export default function Contacts() {
             Add contacts to start conversations with your voice agents.
           </EmptyState>
         ))}
-        {data?.contacts.map((c) => {
+        {data.contacts.map((c) => {
           const first = c.numbers[0];
           const lc = c.last_call;
           const consentBadge = c.consent === "given" ? "ok" : c.consent === "refused" ? "bad" : "";
@@ -166,6 +169,7 @@ export default function Contacts() {
             </div>
           );
         })}
+        </>)}</Handoff>
         {data && <Pager view={serverView({ page, total: data.total, size: perPage })} size={perPage}
           onPage={setPage} onSize={(n) => { setPerPage(n); setPage(1); }} />}
       </div>

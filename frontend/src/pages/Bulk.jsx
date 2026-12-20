@@ -9,6 +9,7 @@ import { countsKey, slotsText } from "../bulk.js";
 import { parseCallList } from "../csv.js";
 import { EmptyState, Info, Icon, Modal, OutcomePill, plural, Spinner, useConfirm, usePaged, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
+import { ProgressButton, useJob } from "../components/motion/ProgressButton.jsx";
 
 const STATUS_LABEL = { running: "Running", paused: "Paused", done: "Finished", cancelled: "Cancelled" };
 const ITEM_LABEL = { queued: "Waiting", dialling: "Dialling", calling: "On a call", done: "Done", skipped: "Skipped", failed: "Failed" };
@@ -74,7 +75,7 @@ function NewRun({ onClose, onStarted }) {
   const [retries, setRetries] = useState(0);
   const [wait, setWait] = useState(4);
   const [consent, setConsent] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [job, work] = useJob();
   const [drag, setDrag] = useState(false);
 
   useEffect(() => {
@@ -102,12 +103,14 @@ function NewRun({ onClose, onStarted }) {
     if (!agentId) return toast("Choose an agent.", true);
     if (!(Number(parallel) >= 1)) return toast("Choose how many calls at once, from 1 to 10.", true);
     if (!consent) return toast("Confirm that everyone on the list agreed to be called.", true);
-    setBusy(true);
+    work(async () => {
     try {
       const run = await post("/api/bulk-calls", { name, agent_id: agentId, from_id: fromId, parallel: Number(parallel), retries: Number(retries), retry_after_hours: Number(wait), rows: list.rows, consent: true });
       toast(`Started: ${people(run.counts.queued)} to call${run.counts.skipped ? `, ${run.counts.skipped} skipped` : ""}.`);
       onStarted(run);
-    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+    });
   };
 
   const sampleHref = `data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`;
@@ -178,7 +181,7 @@ function NewRun({ onClose, onStarted }) {
       <label className="check" style={{ marginTop: "var(--s3)" }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>Everyone on this list has agreed to be called. India's TRAI/DND rules apply, and calls are recorded.</span></label>
       <div className="actions" style={{ justifyContent: "flex-end" }}>
         <button className="ghost" onClick={onClose}>Cancel</button>
-        <button className="primary" onClick={start} disabled={busy || !list || !(Number(parallel) >= 1)}><Icon name="call" />{busy ? "Starting…" : list ? `Start calling ${people(list.rows.length)}` : "Start calling"}</button>
+        <ProgressButton phase={job.phase} busyText="Starting…" doneText="Started" onClick={start} disabled={!list || !(Number(parallel) >= 1)}><Icon name="call" />{list ? `Start calling ${people(list.rows.length)}` : "Start calling"}</ProgressButton>
       </div>
     </Modal>
   );

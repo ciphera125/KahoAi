@@ -11,6 +11,7 @@ import { publishState } from "../publish.js";
 import { Icon, Info, Menu, SaveButton, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
 import { Switch } from "../components/motion/Switch.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { ProgressButton, useJob } from "../components/motion/ProgressButton.jsx";
 
 const TOOL_LABELS = {
   end_call: "End the call", capture_lead: "Save details", transfer_to_human: "Transfer to a person", call_webhook: "Your system (webhook)",
@@ -97,19 +98,19 @@ const TEST_WORDS = {
  * on a caller. Tools are shown but never really run. */
 function TestPanel({ agent, check, onChanged }) {
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const [job, work] = useJob();
   const [result, setResult] = useState(null);
   const [lines, setLines] = useState("");
   if (!check.test_required && !result) return null;
 
-  const run = async () => {
-    setBusy(true);
+  const run = () => work(async () => {
     try {
       const said = lines.split("\n").map((l) => l.trim()).filter(Boolean);
       setResult(await post(`/api/agents/${agent.id}/test`, said.length ? { messages: said } : {}));
       onChanged();
-    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
-  };
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+  });
 
   const standing = check.test?.status ?? "none";
   return (
@@ -119,7 +120,7 @@ function TestPanel({ agent, check, onChanged }) {
           <b>Test this agent</b>
           <div className="hint">{TEST_WORDS[standing]} {standing === "failed" || standing === "stale" ? check.test.message : ""}</div>
         </div>
-        <button className="ghost" onClick={run} disabled={busy}>{busy ? "Testing…" : standing === "none" ? "Test this agent" : "Test again"}</button>
+        <ProgressButton className="ghost" phase={job.phase} busyText="Testing…" doneText="Tested" onClick={run}>{standing === "none" ? "Test this agent" : "Test again"}</ProgressButton>
       </div>
       <details style={{ marginTop: 6 }}>
         <summary className="hint">Choose what to say to it</summary>
@@ -184,19 +185,20 @@ function PublishButton({ agent, check, onChanged }) {
 /** What is live, what is only saved, and the one button that changes that. */
 function PublishBar({ agent, check, me, confirm, onChanged }) {
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const [job, work] = useJob();
+  const busy = job.phase === "busy";
   const live = agent.live_version;
   const untested = check.test_required && check.test?.status !== "passed";
   const blocked = check.problems.length > 0 || untested;
 
-  const publish = async (override = false) => {
-    setBusy(true);
+  const publish = (override = false) => work(async () => {
     try {
       await post(`/api/agents/${agent.id}/publish`, override ? { override: true } : {});
       toast(override ? "Published over the checks. It is live now." : "Published. New calls use it from now on.");
       onChanged();
-    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
-  };
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+  });
 
   const publishAnyway = async () => {
     const ok = await confirm({ title: "Publish anyway?",
@@ -219,7 +221,7 @@ function PublishBar({ agent, check, me, confirm, onChanged }) {
         </div>
         {agent.draft_changed && (blocked
           ? <button className="ghost" disabled={busy || !isAdmin(me)} onClick={publishAnyway}>Publish anyway</button>
-          : <button className="primary" disabled={busy} onClick={() => publish(false)}>Publish</button>)}
+          : <ProgressButton phase={job.phase} busyText="Publishing…" doneText="Published" onClick={() => publish(false)}>Publish</ProgressButton>)}
       </div>
       {blocked && agent.draft_changed && (
         <ul className="problems">
@@ -663,7 +665,8 @@ function KnowledgeTab({ agent, onChanged }) {
   const [docs, setDocs] = useState(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [job, work] = useJob();
+  const busy = job.phase === "busy";
   const [editing, setEditing] = useState(null); // the id of the document being changed, or null for a new one
   const editable = can(me, "agents.edit");
   const on = agent.tools.includes("search_knowledge");
@@ -677,8 +680,7 @@ function KnowledgeTab({ agent, onChanged }) {
     setText(await file.text());
     setTitle((t) => t || file.name.replace(/\.[^.]+$/, ""));
   };
-  const addDoc = async () => {
-    setBusy(true);
+  const addDoc = () => work(async () => {
     try {
       if (editing) {
         await put(`/api/agents/${agent.id}/knowledge/${editing}`, { title, text });
@@ -689,8 +691,9 @@ function KnowledgeTab({ agent, onChanged }) {
         toast("Added. Publish the agent to make it live.");
       }
       setTitle(""); setText(""); setEditing(null); load(); onChanged();
-    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
-  };
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+  });
   const edit = async (d) => {
     try {
       const full = await get(`/api/agents/${agent.id}/knowledge/${d.id}`);
@@ -734,7 +737,7 @@ function KnowledgeTab({ agent, onChanged }) {
           <div className="actions">
             <label className="ghost file-pick">Import a text file<input type="file" accept=".txt,.md,.csv,text/plain" hidden onChange={(e) => readFile(e.target.files?.[0])} /></label>
             {editing && <button className="ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>}
-            <button className="primary" onClick={addDoc} disabled={busy || !title.trim() || !text.trim()}>{editing ? "Save changes" : "Add document"}</button>
+            <ProgressButton phase={job.phase} busyText="Saving…" doneText="Saved" onClick={addDoc} disabled={!title.trim() || !text.trim()}>{editing ? "Save changes" : "Add document"}</ProgressButton>
           </div>
         </div>
       )}

@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { get, qs } from "../api.js";
 import { serverView } from "../../../frontend/src/paginate.js";
-import { Pager, Spinner, useToast, ago } from "../../../frontend/src/ui.jsx";
+import { Pager, useToast, ago } from "../../../frontend/src/ui.jsx";
 import { Head, useDebounced } from "../parts.jsx";
+import { Handoff, RowsSkeleton } from "../../../frontend/src/components/motion/Skeleton.jsx";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "");
 
@@ -39,7 +40,7 @@ function People({ onPick, picked, toast }) {
         <input type="search" value={q} placeholder="Search by name, e-mail or organization" aria-label="Search people" onChange={(e) => setQ(e.target.value)} />
         <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} with an account` : ""}</span>
       </div>
-      {!d ? <Spinner /> : d.people.length === 0 ? <div className="empty">Nobody matches.</div> : (
+      <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.people.length === 0 ? <div className="empty">Nobody matches.</div> : (
         <div className="table-wrap"><table className="rows">
           <thead><tr><th>Person</th><th>Organization</th><th>Signed up</th><th>Last signed in</th><th>Actions</th><th /></tr></thead>
           <tbody>{d.people.map((p) => (
@@ -55,7 +56,7 @@ function People({ onPick, picked, toast }) {
               </div></td>
             </tr>))}
           </tbody></table></div>
-      )}
+      )}</Handoff>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
     </div>
   );
@@ -79,7 +80,7 @@ function Feed({ who, onClear, toast }) {
         <input type="search" value={q} placeholder="Search what was done" aria-label="Search activity" onChange={(e) => setQ(e.target.value)} />
         <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} recorded` : ""}</span>
       </div>
-      {!d ? <Spinner /> : d.entries.length === 0 ? <div className="empty">Nothing recorded yet.</div> : (
+      <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.entries.length === 0 ? <div className="empty">Nothing recorded yet.</div> : (
         <div className="table-wrap"><table className="rows">
           <thead><tr><th>When</th><th>Who</th><th>Organization</th><th>Kind</th><th>What they did</th></tr></thead>
           <tbody>{d.entries.map((e) => (
@@ -91,7 +92,7 @@ function Feed({ who, onClear, toast }) {
               <td>{e.detail}{e.ref && <div className="hint">{e.ref}</div>}</td>
             </tr>))}
           </tbody></table></div>
-      )}
+      )}</Handoff>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
     </div>
   );
@@ -116,7 +117,7 @@ function Errors({ who, toast }) {
         <input type="search" value={q} placeholder="Search errors" aria-label="Search errors" onChange={(e) => setQ(e.target.value)} />
         <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} recorded` : ""}</span>
       </div>
-      {!d ? <Spinner /> : d.entries.length === 0 ? <div className="empty">Nothing has gone wrong here.</div> : (
+      <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.entries.length === 0 ? <div className="empty">Nothing has gone wrong here.</div> : (
         <div className="table-wrap"><table className="rows">
           <thead><tr><th>When</th><th>Organization</th><th>Where</th><th>What happened</th><th>Call</th></tr></thead>
           <tbody>{d.entries.map((e) => (
@@ -128,7 +129,7 @@ function Errors({ who, toast }) {
               <td className="hint">{e.call_id ?? ""}</td>
             </tr>))}
           </tbody></table></div>
-      )}
+      )}</Handoff>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
     </div>
   );

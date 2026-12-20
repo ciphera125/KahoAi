@@ -5,9 +5,10 @@ import { Link } from "react-router-dom";
 import { get, post, qs } from "../api.js";
 import { minutesText, rupees, TOPUP_WORDS } from "../../../frontend/src/billing.js";
 import { serverView } from "../../../frontend/src/paginate.js";
-import { Modal, Pager, Spinner, useToast, whenShort } from "../../../frontend/src/ui.jsx";
+import { Modal, Pager, useToast, whenShort } from "../../../frontend/src/ui.jsx";
 import { Head } from "../parts.jsx";
 import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
+import { Handoff, RowsSkeleton } from "../../../frontend/src/components/motion/Skeleton.jsx";
 
 const FILTERS = [["pending", "Waiting"], ["paid", "Added"], ["rejected", "Not confirmed"], ["cancelled", "Withdrawn"], ["", "All"]];
 
@@ -36,7 +37,7 @@ export default function Topups() {
       <Head title="Top-ups" sub="Confirm a payment and the minutes are added at once. The team is told either way." />
       <GlideTabs look="chips" kind="choice" label="Which top-ups" items={FILTERS} value={status} onChange={setStatus} />
       <div className="card list">
-        {!d ? <Spinner /> : d.topups.length === 0 ? <div className="empty">{status === "pending" ? "Nothing waiting. Every request has been dealt with." : "Nothing here."}</div> : (
+        <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.topups.length === 0 ? <div className="empty">{status === "pending" ? "Nothing waiting. Every request has been dealt with." : "Nothing here."}</div> : (
           <div className="table-wrap"><table className="rows"><thead><tr><th>Asked</th><th>Organization</th><th>Minutes</th><th>Amount</th><th>Reference</th><th>Status</th><th /></tr></thead>
             <tbody>{d.topups.map((t) => (
               <tr key={t.id}><td>{whenShort(t.created_at)}<div className="hint">{t.requested_by}</div></td>
@@ -50,7 +51,7 @@ export default function Topups() {
                     <button type="button" className="primary small-btn" onClick={() => { setDeciding({ topup: t, approve: true }); setNote(""); }}>Payment received</button>
                     <button type="button" className="ghost small-btn" onClick={() => { setDeciding({ topup: t, approve: false }); setNote(""); }}>Decline</button>
                   </div>)}</td></tr>))}</tbody></table></div>
-        )}
+        )}</Handoff>
       </div>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
       {deciding && (

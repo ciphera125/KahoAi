@@ -4,9 +4,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { get, qs } from "../api.js";
 import { minutesText } from "../../../frontend/src/billing.js";
 import { serverView } from "../../../frontend/src/paginate.js";
-import { Pager, Spinner, useToast } from "../../../frontend/src/ui.jsx";
+import { Pager, useToast } from "../../../frontend/src/ui.jsx";
 import { dateOf, Head, StatusPill, useDebounced } from "../parts.jsx";
 import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
+import { Handoff, RowsSkeleton } from "../../../frontend/src/components/motion/Skeleton.jsx";
 
 const FILTERS = [["", "All"], ["active", "Active"], ["pending", "Waiting for payment"], ["expired", "Ended"], ["suspended", "Suspended"],
   ["cancelled", "Cancelled"], ["none", "No plan"], ["requested", "Asked to change plan"], ["unmetered", "No minute limit"]];
@@ -32,7 +33,7 @@ export default function Orgs() {
       <div className="card list">
         <div className="list-bar"><input type="search" value={q} placeholder="Search by name, owner or e-mail" aria-label="Search organizations" onChange={(e) => setQ(e.target.value)} />
           <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} found` : ""}</span></div>
-        {!d ? <Spinner /> : d.orgs.length === 0 ? <div className="empty">No organization matches.</div> : (
+        <Handoff ready={!!d} skeleton={<RowsSkeleton />}>{() => d.orgs.length === 0 ? <div className="empty">No organization matches.</div> : (
           <div className="table-wrap"><table className="rows"><thead><tr><th>Organization</th><th>Requests</th><th>Plan</th><th>Status</th><th>Minutes left</th><th>People</th><th>Calls, 30 days</th><th>Runs until</th></tr></thead>
             <tbody>{d.orgs.map((o) => (
               <tr key={o.id} className="click" onClick={() => navigate(`/orgs/${o.id}`)}>
@@ -42,7 +43,7 @@ export default function Orgs() {
                 <td><StatusPill status={o.status} unmetered={o.unmetered} /></td>
                 <td className="num">{o.unmetered ? "No limit" : o.balance_minutes === null ? "-" : minutesText(o.balance_minutes)}</td>
                 <td className="num">{o.members}</td><td className="num">{o.calls_30d}</td><td>{dateOf(o.period_end)}</td></tr>))}</tbody></table></div>
-        )}
+        )}</Handoff>
       </div>
       {d && <Pager view={serverView({ page: d.page, total: d.total, size: d.per_page })} size={d.per_page} onPage={setPage} onSize={(x) => { setSize(x); setPage(1); }} />}
     </section>
