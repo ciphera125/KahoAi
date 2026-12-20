@@ -4,6 +4,7 @@ import { db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js"
 import { config } from "../src/config/env.js";
 import { publishCallFiles } from "../src/services/callFiles.js";
 import { runOnce } from "../src/services/recordingRetentionRunner.js";
+import { forgetFiled } from "../src/services/storage.js";
 
 // The Storage the Studio talks to (127.0.0.1:18767, see setup-env.js): this one keeps what it
 // was asked to do, and answers like the real one does.
@@ -48,6 +49,7 @@ async function aFinishedCall(b, { name = "Ravi Kumar", recorded = true } = {}) {
     await internal("post", `/internal/v1/calls/${CALL}/recording`).send({ path: `2026/11/${CALL}.opus`, bytes: 6000, mime: "audio/opus" });
   }
   log = [];
+  forgetFiled(); // the ending call may have filed it already; these tests watch the filing
   return a;
 }
 const row = async () => (await db.query("SELECT recording_path, transcript_path FROM calls WHERE call_id = $1", [CALL])).rows[0];

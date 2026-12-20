@@ -1,12 +1,19 @@
 // Supabase Storage, for one thing: a short-lived signed link to a call's recording.
 // The bucket is private; the secret key never leaves this process and never appears
 // in an error, a log line or a response.
+import { createHash } from "node:crypto";
 import { config } from "../config/env.js";
 import { HttpError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 
 export const SIGNED_URL_SECS = 600;
 const TIMEOUT_MS = 5000;
+
+// What this process last filed, so a pass with nothing new uploads nothing. Forgotten after a day, so a file
+// removed by hand in Storage comes back. A restart files everything once again.
+const filed = new Map(); // object url -> { hash, at }
+const RESEND_MS = 86_400_000;
+export const forgetFiled = () => filed.clear(); // for tests: a fresh database starts with nothing filed
 
 export const adminConfigured = () => Boolean(config.SUPABASE_URL && config.SUPABASE_SECRET_KEY && config.SUPABASE_ADMIN_BUCKET);
 export const recordingsConfigured = () => Boolean(config.SUPABASE_URL && config.SUPABASE_SECRET_KEY && config.SUPABASE_RECORDINGS_BUCKET);
@@ -40,6 +47,7 @@ export async function signRecording(path, downloadName) {
  * false when Storage refused or could not be reached, so the caller keeps the link and retries. */
 export async function deleteRecording(path) {
   if (!recordingsConfigured()) return false;
+  filed.delete(inBucket(path));
   const base = config.SUPABASE_URL.replace(/\/+$/, "");
   const key = config.SUPABASE_SECRET_KEY;
   const object = path.split("/").map(encodeURIComponent).join("/");
@@ -80,6 +88,8 @@ const inBucket = (path, bucket = config.SUPABASE_RECORDINGS_BUCKET) => `/object/
 /** Rename an object in the bucket. true when it is now at `to`. */
 export async function moveRecording(from, to) {
   if (!recordingsConfigured()) return false;
+  filed.delete(inBucket(from));
+  filed.delete(inBucket(to));
   return storageCall("POST", "/object/move", {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ bucketId: config.SUPABASE_RECORDINGS_BUCKET, sourceKey: from, destinationKey: to }),
@@ -96,9 +106,17 @@ export async function putText(path, text) {
 /**
  * File a spreadsheet, replacing one of the same name. `bucket` defaults to the customers' bucket; the admin's records
  * pass the admin bucket. The file opens with a byte-order mark so Hindi and accents survive Excel.
+ * true also when the same text is already there from an earlier pass, and nothing was sent.
  */
 export async function putCsv(path, text, bucket = config.SUPABASE_RECORDINGS_BUCKET) {
   if (!config.SUPABASE_URL || !config.SUPABASE_SECRET_KEY || !bucket || !path.endsWith(".csv")) return false;
-  return storageCall("POST", inBucket(path, bucket), {
+  const url = inBucket(path, bucket);
+  const hash = createHash("sha256").update(text).digest("base64");
+  const last = filed.get(url);
+  if (last?.hash === hash && Date.now() - last.at < RESEND_MS) return true;
+  filed.delete(url); // if this upload fails, what is in Storage is unknown
+  const ok = await storageCall("POST", url, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "x-upsert": "true" }, body: `\uFEFF${text}` });
+  if (ok) filed.set(url, { hash, at: Date.now() });
+  return ok;
 }

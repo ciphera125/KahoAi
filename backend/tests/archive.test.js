@@ -117,7 +117,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     expect(puts.filter((x) => x.path.startsWith(`call-log/${org}/`))).toHaveLength(1);
     await archiveOnce({ days: 400 });
     const again = puts.filter((x) => x.path.startsWith(`call-log/${org}/`));
-    expect(again.map((x) => table(x).length)).toEqual([1, 1]); // the same one row, the file rewritten, never a second row
+    expect(again.map((x) => table(x).length)).toEqual([1]); // nothing new, so the file is not sent again
   });
 
   it("keeps each folder separate from the recordings and from each other, and never writes outside them", async () => {

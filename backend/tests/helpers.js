@@ -1,3 +1,4 @@
+import { forgetFiled } from "../src/services/storage.js";
 import { readFileSync } from "node:fs";
 import request from "supertest";
 import { createApp, createInternalApp } from "../src/app.js";
@@ -19,6 +20,7 @@ const RATE_CARD_SQL = readFileSync(new URL("../src/db/migrations/028_billing_and
 
 let migrated = false;
 export async function freshDb() {
+  forgetFiled();
   if (!migrated) { await migrate(); migrated = true; }
   await resetRateLimits();
   await db.query(`TRUNCATE ${TABLES.join(", ")}, plans RESTART IDENTITY CASCADE`);
