@@ -15,10 +15,10 @@ const parts = (when) => new Intl.DateTimeFormat("en-CA", { timeZone: IST, year: 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dated = (year, month, day) => `${day} ${MONTHS[month - 1]} ${year}`;
 
-/** A day's record file under its organization, the month written as a word: 2026/December/20 December 2026. */
+/** A day's record file under its organization, the month folder numbered and named, so folders stay in order: 2026/12 December/20 December 2026. */
 export const dayPath = (day) => {
   const [y, m, d] = day.split("-");
-  return `${y}/${MONTHS[m - 1]}/${dated(y, m, d)}`;
+  return `${y}/${m} ${MONTHS[m - 1]}/${dated(y, m, d)}`;
 };
 
 /** The organization's folder, chosen once and saved. A second "Acme" gets "Acme 2". */

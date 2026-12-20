@@ -83,7 +83,7 @@ describe("readable names in Storage", () => {
 
 describe("dates in storage names", () => {
   it("writes the month as a word, in the folder and in the file", () => {
-    expect(dayPath("2026-12-05")).toBe("2026/December/05 December 2026");
-    expect(dayPath("2027-01-31")).toBe("2027/January/31 January 2027");
+    expect(dayPath("2026-12-05")).toBe("2026/12 December/05 December 2026");
+    expect(dayPath("2027-01-31")).toBe("2027/01 January/31 January 2027");
   });
 });

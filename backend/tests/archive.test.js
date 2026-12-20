@@ -92,7 +92,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     const f = at(`call-log/${org}/`);
-    expect(f.path).toBe(`call-log/${org}/2026/November/08 November 2026.csv`);
+    expect(f.path).toBe(`call-log/${org}/2026/11 November/08 November 2026.csv`);
     const rows = table(f);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ Call: "08 November 2026 15.55.00 - Ravi Kumar", "Number (last 4 digits)": "3210", Agent: "Ria", "Started (IST)": "2026-11-08 15:55 IST" });

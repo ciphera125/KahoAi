@@ -122,7 +122,7 @@ describe("the admin's records have a bucket of their own", () => {
       expect.stringMatching(new RegExp(`^admin-activity/${dayPath(istDay())}\\.csv$`)),
       "organizations/organizations-and-plans.csv", "organizations/plans-and-rates.csv", "people/admin-accounts.csv",
       "people/all-users.csv", "people/all-emails.csv", "people/unique-users.csv",
-      expect.stringMatching(/^customer-requests\/\d{4}\/[A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/), expect.stringMatching(/^all-topups\/\d{4}\/[A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/)]));
+      expect.stringMatching(/^customer-requests\/\d{4}\/\d{2} [A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/), expect.stringMatching(/^all-topups\/\d{4}\/\d{2} [A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/)]));
     for (const p of puts) { expect(p.path).toMatch(/\.csv$/); expect(p.type).toMatch(/^text\/csv/); }
     const orgs = rowsOf(puts.find((p) => p.path === "organizations/organizations-and-plans.csv"));
     expect(orgs[0]).toEqual(expect.arrayContaining(["Organization", "Name", "Plan", "Status", "Minutes left", "People"]));
