@@ -493,7 +493,8 @@ class NonceStore:
 
 
 # WEBHOOK_NONCE_FILE="" keeps them in memory only (tests).
-_NONCE_FILE = Path(__file__).resolve().parent / "logs" / "webhook_nonces.jsonl"
+# The repository's logs/ folder, which the container keeps on a volume.
+_NONCE_FILE = Path(__file__).resolve().parents[2] / "logs" / "webhook_nonces.jsonl"
 _nonces = NonceStore(ttl=NONCE_TTL_SECS,
                      path=os.environ.get("WEBHOOK_NONCE_FILE", str(_NONCE_FILE)))
 

@@ -1,5 +1,7 @@
 """server.NonceStore: a signed webhook's nonce is good once, for a bounded time and space."""
 
+from pathlib import Path
+
 import server
 
 
@@ -49,3 +51,9 @@ def test_an_unusable_file_never_stops_a_call(tmp_path):
 
 def test_the_server_remembers_nonces_for_a_day():
     assert server.NONCE_TTL_SECS == 24 * 3600
+
+
+def test_used_nonces_are_kept_on_the_logs_volume():
+    # docker-compose keeps <root>/logs across deploys; apps/voice/logs is lost with the container.
+    root = Path(server.__file__).resolve().parents[2]
+    assert server._NONCE_FILE == root / "logs" / "webhook_nonces.jsonl"
