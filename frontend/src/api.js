@@ -22,6 +22,7 @@ export async function api(method, path, body) {
     res = await fetch(path, {
       method,
       credentials: "same-origin",
+      keepalive: method === "DELETE", // a delete waiting on "Undo" is still sent if the page is being closed
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
     });

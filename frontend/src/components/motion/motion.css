@@ -82,3 +82,49 @@
 .list > .seg { padding: 0 var(--s5); margin-bottom: 0; }
 .prompt-picks .chips { margin-bottom: var(--s4); }
 .org-menu.mo-panel.start { left: -46px; }
+
+/* toast stack */
+.mo-toasts { position: fixed; left: 50%; bottom: var(--s5); z-index: 90; width: min(460px, calc(100vw - 32px)); transform: translateX(-50%); }
+.mo-toasts:empty { display: none; }
+.mo-toast { position: absolute; left: 0; right: 0; bottom: 0; transform-origin: bottom center; display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 13.5px; border-radius: var(--r-lg); background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); touch-action: pan-y; }
+.mo-toast.err { align-items: flex-start; border-left: 3px solid var(--bad); }
+.mo-toast.err { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.mo-toast-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.45; overflow-wrap: anywhere; }
+.mo-toast-x { flex: none; width: 26px; height: 26px; padding: 0; background: transparent; border: 0; color: var(--text-2); font-size: 18px; }
+
+/* a tick that draws itself */
+.mo-check { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mo-check-ring { opacity: .45; transform-origin: center; animation: mo-ring .2s ease-out both; }
+.mo-check-tick { animation: mo-tick .22s .08s ease-out both; }
+.mo-progress .mo-check { stroke: currentColor; }
+@keyframes mo-ring { from { transform: scale(.5); opacity: 0; } }
+@keyframes mo-tick { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* rolling figures */
+.mo-odo { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mo-odo > span[aria-hidden] { display: inline-flex; line-height: 1em; }
+.mo-digit { display: inline-block; height: 1em; overflow: hidden; }
+.mo-reel { display: flex; flex-direction: column; transition: transform .28s var(--ease); }
+.mo-reel i { height: 1em; font-style: normal; }
+
+/* swipe a row (narrow screens) */
+.mo-swipe { position: relative; touch-action: pan-y; }
+.mo-swipe:not(.dragging) { transition: transform .2s var(--ease); }
+.mo-swipe-actions { display: none; }
+@media (max-width: 860px) {
+  .mo-swipe-actions { display: flex; position: absolute; top: 0; bottom: 0; left: 100%; padding: 0; border: 0; }
+  .mo-swipe-actions button { height: 100%; border: 0; border-radius: 0; background: var(--surface-2); color: var(--text); }
+  .mo-swipe-actions button.bad { background: var(--bad); color: var(--on-bad); }
+  .mo-swipe-clip { overflow: hidden; }
+}
+
+/* pick one of a few */
+.mo-carousel { display: grid; justify-items: center; perspective: 900px; overflow: hidden; padding: 8px 0; touch-action: pan-y; }
+.mo-slide { grid-area: 1 / 1; width: min(240px, 62%); height: auto; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px; white-space: normal; text-align: center; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--r-lg); transition: transform .28s var(--ease), opacity .2s var(--ease); }
+.mo-slide:not(.on) { filter: blur(1.5px); }
+.mo-slide.on { border-color: var(--accent); box-shadow: var(--shadow-pop); }
+.mo-slide span { font-size: 12.5px; font-weight: 400; color: var(--text-2); }
+.mo-slide:active:not(:disabled) { transform: none; }
+
+/* theme wipe: the browser's own cross-fade is off, the circle does the work */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

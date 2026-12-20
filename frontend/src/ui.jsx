@@ -1,11 +1,12 @@
 // Small shared pieces: icons, toast, modal, confirm, a dropdown menu, and a few
 // formatters. Kept together so the pages stay about their own screen.
-import { Component, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion } from "motion/react";
 import { pageNumbers, paginate, SIZES } from "./paginate.js";
 import { avatarKind } from "./avatar.js";
+import { ToastProvider, useToast } from "./components/motion/Toasts.jsx";
 import { ActionMenu } from "./components/motion/Menu.jsx";
 import { HoldButton } from "./components/motion/HoldButton.jsx";
 
@@ -109,30 +110,8 @@ export function ago(iso) {
 export const OUTCOME = { answered: "Picked up", no_answer: "No answer", declined: "Declined", failed: "Failed", ringing: "Ringing", unknown: "Unknown" };
 export const OutcomePill = ({ status }) => <span className={`pill ${status || "unknown"}`}>{OUTCOME[status] || "Unknown"}</span>;
 
-/* ---------- toast ---------- */
-const ToastCtx = createContext(() => {});
-export const useToast = () => useContext(ToastCtx);
-export function ToastProvider({ children }) {
-  const [toast, setToast] = useState(null);
-  const timer = useRef();
-  const show = useCallback((text, isError) => {
-    setToast({ text, isError });
-    clearTimeout(timer.current);
-    // A problem stays until it is read: long enough for a sentence, and it can be closed.
-    timer.current = setTimeout(() => setToast(null), isError ? 12000 : 3200);
-  }, []);
-  return (
-    <ToastCtx.Provider value={show}>
-      {children}
-      {toast && (toast.isError
-        ? <div className="toast err popup" role="alert">
-            <div className="popup-body"><strong>Something needs your attention</strong><span>{toast.text}</span></div>
-            <button className="popup-close" aria-label="Close" onClick={() => setToast(null)}>×</button>
-          </div>
-        : <div className="toast" role="status">{toast.text}</div>)}
-    </ToastCtx.Provider>
-  );
-}
+/* ---------- toast (the stack is in components/motion) ---------- */
+export { ToastProvider, useToast };
 
 /* ---------- dropdown menu (the triple-dot) ---------- */
 export function Menu({ items }) {

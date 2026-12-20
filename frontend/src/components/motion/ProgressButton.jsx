@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Check } from "./Check.jsx";
 
 /** Runs one long action for a ProgressButton. Returns [job, run]:
  *   run(async (report) => { ... report(done, total) ... })
@@ -40,7 +41,7 @@ export function ProgressButton({ phase = "idle", progress = null, busyText = "Wo
         <span className="mo-stack">
           <span className={phase === "idle" ? "" : "off"} aria-hidden={phase !== "idle"}>{children}</span>
           <span className={busy ? "" : "off"} aria-hidden={!busy}>{busyText}{pct != null && <b className="num">{pct}%</b>}</span>
-          <span className={done ? "" : "off"} aria-hidden={!done}><Tick />{doneText}</span>
+          <span className={done ? "" : "off"} aria-hidden={!done}>{done && <Check />}{doneText}</span>
         </span>
       </button>
       {busy && <span className="sr-only" role="progressbar" aria-label={busyText} {...(pct == null ? {} : { "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 })} />}
@@ -48,4 +49,3 @@ export function ProgressButton({ phase = "idle", progress = null, busyText = "Wo
     </span>
   );
 }
-const Tick = () => <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
