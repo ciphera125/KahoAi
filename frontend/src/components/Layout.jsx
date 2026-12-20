@@ -21,6 +21,7 @@ import { shrinkPicture } from "../avatar.js";
 import { DropPanel } from "./motion/Menu.jsx";
 import { themeWipe } from "./motion/themeWipe.js";
 import { Odometer } from "./motion/Odometer.jsx";
+import { commitAll } from "./motion/undoStore.js";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -154,12 +155,13 @@ export function OrgSwitcher() {
   const land = () => window.location.assign("/dashboard");
   const switchTo = async (o) => {
     if (o.current) return setOpen(false);
-    try { await post(`/api/orgs/${o.id}/switch`); land(); } catch (e) { toast(e.message, true); }
+    try { await commitAll(); await post(`/api/orgs/${o.id}/switch`); land(); } catch (e) { toast(e.message, true); }
   };
   const submit = async () => {
     if (!text.trim()) return toast(form === "create" ? "Give it a name." : "Enter the invite code.", true);
     setBusy(true);
     try {
+      await commitAll(); // waiting deletes belong to the organization being left
       if (form === "create") await post("/api/orgs", { name: text.trim() });
       else await post("/api/orgs/join", { invite: text.trim() });
       land();

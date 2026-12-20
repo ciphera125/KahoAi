@@ -4,6 +4,7 @@
 import { createContext, useCallback as useCb, useContext, useEffect, useState } from "react";
 import { opensPlansOnRefusal, PLANS_EVENT } from "./planPrompt.js";
 import { get, post, setPaymentRequiredHandler, setUnauthorizedHandler } from "./api.js";
+import { commitAll } from "./components/motion/undoStore.js";
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -30,6 +31,7 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const signOut = useCb(async () => {
+    await commitAll(); // a delete still waiting on "Undo" needs this session
     await post("/api/auth/logout").catch(() => {});
     setMe(null);
   }, []);

@@ -15,6 +15,8 @@ import { ProgressButton, useJob } from "../components/motion/ProgressButton.jsx"
 import { useUndoDelete } from "../components/motion/useUndoDelete.js";
 import { Collapse } from "../components/motion/Collapse.jsx";
 import { Carousel } from "../components/motion/Carousel.jsx";
+import { keepFocus } from "../components/motion/keepFocus.js";
+import { publishedUsers } from "../inUse.js";
 
 const TOOL_LABELS = {
   end_call: "End the call", capture_lead: "Save details", transfer_to_human: "Transfer to a person", call_webhook: "Your system (webhook)",
@@ -666,6 +668,7 @@ function KnowledgeTab({ agent, onChanged }) {
   const toast = useToast();
   const me = useMe();
   const [gone, drop] = useUndoDelete();
+  const [confirm, confirmNode] = useConfirm();
   const [docs, setDocs] = useState(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -706,9 +709,16 @@ function KnowledgeTab({ agent, onChanged }) {
     } catch (e) { toast(e.message, true); }
   };
   const cancelEdit = () => { setEditing(null); setTitle(""); setText(""); };
-  const remove = (d) => {
-    if (editing === d.id) cancelEdit();
-    drop(`doc:${d.id}`, `${d.title} removed. The agent stops using it once you publish.`, () => del(`/api/agents/${agent.id}/knowledge/${d.id}`), load);
+  // Documents are not part of a published version: a delete reaches live calls at once. So when the published agent
+  // looks things up, it is asked about; otherwise it goes with Undo.
+  const remove = async (d) => {
+    const send = () => del(`/api/agents/${agent.id}/knowledge/${d.id}`);
+    const done = () => { if (editing === d.id) cancelEdit(); };
+    let live = true; // could not find out: ask
+    try { live = publishedUsers([await get(`/api/agents/${agent.id}`)], "search_knowledge").length > 0; } catch { /* asked below */ }
+    if (!live) { done(); return drop(`doc:${d.id}`, `${d.title} removed.`, send, load); }
+    if (!(await confirm({ title: `Remove “${d.title}”?`, text: `${agent.name} is published and looks things up. It stops answering from this on its very next call. This cannot be undone.`, ok: "Remove", hold: true }))) return;
+    try { await send(); done(); keepFocus(); load(); } catch (e) { toast(e.message, true); }
   };
 
   return (
@@ -743,6 +753,7 @@ function KnowledgeTab({ agent, onChanged }) {
           </div>
         </div>
       )}
+      {confirmNode}
     </div>
   );
 }

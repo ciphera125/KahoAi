@@ -45,7 +45,7 @@ export function ToastProvider({ children }) {
     requestAnimationFrame(() => {
       const next = box.current?.querySelector(`[data-toast]:not([data-toast="${id}"]) button`);
       if (next) next.focus();
-      else { setOpen(false); before.current?.focus?.(); }
+      else { setOpen(false); (before.current?.isConnected ? before.current : document.querySelector("main button, main a[href]"))?.focus(); }
     });
   };
 

@@ -5,10 +5,12 @@ import { can, useMe } from "../auth.jsx";
 import { dayWord } from "../time.js";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
 import { serverView } from "../paginate.js";
-import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useConfirm, useToast } from "../ui.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 import { useUndoDelete } from "../components/motion/useUndoDelete.js";
 import { Collapse } from "../components/motion/Collapse.jsx";
+import { keepFocus } from "../components/motion/keepFocus.js";
+import { publishedUsers } from "../inUse.js";
 
 const TYPES = [["text", "Words"], ["number", "A number"], ["yes_no", "Yes or no"]];
 const METHODS = [["POST", "Send information (POST)"], ["GET", "Just ask (GET)"], ["PUT", "Replace (PUT)"], ["PATCH", "Update (PATCH)"]];
@@ -32,10 +34,17 @@ export default function CustomTools() {
   const load = useCallback(() => get("/api/custom-tools").then(setTools).catch((e) => toast(e.message, true)), [toast]);
   useEffect(() => { load(); }, [load]);
   const [gone, drop] = useUndoDelete();
+  const [confirm, confirmNode] = useConfirm();
   const [shown, pager] = usePaged((tools ?? []).filter((t) => !gone.has(`tool:${t.id}`)));
 
-  const remove = (tool) => {
-    drop(`tool:${tool.id}`, `${tool.label} deleted.`, () => del(`/api/custom-tools/${tool.id}`), load);
+  // A tool that callers are using is asked about, and goes at once. One nobody has published just goes, with Undo.
+  const remove = async (tool) => {
+    let users = null; // null: could not find out, so ask
+    try { users = publishedUsers(await get("/api/agents"), tool.name); } catch { /* asked below */ }
+    if (users?.length === 0) return drop(`tool:${tool.id}`, `${tool.label} deleted.`, () => del(`/api/custom-tools/${tool.id}`), load);
+    const who = users ? `Published agents use it: ${users.join(", ")}.` : "We could not check whether a published agent uses it.";
+    if (!(await confirm({ title: `Delete ${tool.label}?`, text: `${who} They stop being able to on their very next call. This cannot be undone.`, ok: "Delete tool", hold: true }))) return;
+    try { await del(`/api/custom-tools/${tool.id}`); toast("Deleted."); keepFocus(); load(); } catch (e) { toast(e.message, true); }
   };
 
   const switcher = (
@@ -100,6 +109,7 @@ export default function CustomTools() {
       )}
       {tools?.length > 0 && pager}
 
+      {confirmNode}
       {chatting && <Assistant onClose={() => setChatting(false)} onApplied={() => load()} onShow={(card) => { setChatting(false); if (card?.agent_id) navigate(`/agents/${card.agent_id}?tab=tools&show=${encodeURIComponent((card.keys ?? []).join(","))}`); }} />}
       {editing && <ToolForm tool={editing} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); load(); }} />}
