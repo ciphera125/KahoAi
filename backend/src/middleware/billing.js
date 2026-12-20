@@ -1,6 +1,6 @@
 // No plan, look but do not touch. While the organization has no active plan, the Studio still opens: every
 // page can be read (owner, 2026-12-10: people should see the whole platform before they pay), but nothing can be
-// created, changed or deleted, and a call can never be placed (assertCanCall checks that separately). The only
+// created, changed or deleted, and a call can never be placed (reserveCall checks that separately). The only
 // writes allowed are what a person needs to choose a plan and manage themselves: who they are, the rate card,
 // their billing page, their organizations, their notifications.
 import { BillingError, lockMessage } from "../models/Billing.js";

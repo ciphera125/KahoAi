@@ -447,12 +447,13 @@ export async function settleUsage(callId) {
 // --- what a plan limits ---------------------------------------------------------------------------
 
 /** Calls this organization has on the line right now: begun with no end, or dialled in the last minute. */
-export async function liveCalls(orgId) {
-  const { rows } = await asSystem((db) => db.query(`SELECT count(*)::int AS n FROM calls c
+export async function liveCalls(orgId, db = null) {
+  const read = (client) => client.query(`SELECT count(*)::int AS n FROM calls c
     WHERE c.org_id = $1 AND c.ended_at IS NULL AND (c.status IS NULL OR c.status = 'ringing')
       AND ((c.has_transcript AND c.started_at > now() - make_interval(mins => $2))
         OR (NOT c.has_transcript AND c.status = 'ringing' AND c.started_at > now() - make_interval(secs => $3)))`,
-  [orgId, LIVE_CALL_MINUTES, RINGING_SECS]));
+  [orgId, LIVE_CALL_MINUTES, RINGING_SECS]);
+  const { rows } = await (db ? read(db) : asSystem(read));
   return rows[0].n;
 }
 
@@ -479,19 +480,51 @@ export function pauseReason(limit) {
   return null;
 }
 
-/** Throws a BillingError unless this organization may place one more call right now. */
-export async function assertCanCall(orgId) {
-  if (!config.BILLING_ENFORCED) return;
+/** Longer than a preflight and a dial together take; a hold nobody released is ignored after it. */
+const HOLD_SECS = 60;
+
+/**
+ * Takes one place on the line, and one minute of the balance, before a call is dialled, or throws a BillingError.
+ * Counting and holding happen under one lock per organization, so calls placed at the same moment cannot all see
+ * room. Returns the function that gives the hold back: call it once the call is recorded, or was not placed.
+ * A hold that is never given back expires on its own.
+ */
+export async function reserveCall(orgId) {
+  const none = async () => {};
+  if (!config.BILLING_ENFORCED) return none;
   const sub = await get(orgId);
   const s = summarize(sub);
   if (s.locked) throw new BillingError(402, s.reason, lockMessage(s.reason));
-  if (!s.unmetered && sub.balance_minutes <= 0) {
-    throw new BillingError(402, "no_minutes", "You have no minutes left. Top up in Settings, under Billing, to place calls.");
-  }
   const cap = num(sub.terms?.simultaneous) ?? DEFAULT_SIMULTANEOUS;
-  if ((await liveCalls(orgId)) >= cap) {
-    throw new BillingError(429, "too_many_calls", `Your plan allows ${cap} calls at once, and ${cap} are on the line. Try again when one ends.`);
-  }
+  const key = `hold:${orgId}:${randomBytes(8).toString("hex")}`;
+  await asSystem(async (db) => {
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`calls:${orgId}`]);
+    await db.query("DELETE FROM meta WHERE starts_with(key, $1) AND value::bigint < $2", [`hold:${orgId}:`, Date.now()]);
+    const { rows: [{ held }] } = await db.query("SELECT count(*)::int AS held FROM meta WHERE starts_with(key, $1)", [`hold:${orgId}:`]);
+    const busy = held + await liveCalls(orgId, db);
+    const { rows: [now] } = await db.query("SELECT balance_minutes AS n FROM subscriptions WHERE org_id = $1", [orgId]);
+    const left = Number(now?.n ?? 0);
+    if (!s.unmetered && left <= 0) {
+      throw new BillingError(402, "no_minutes", "You have no minutes left. Top up in Settings, under Billing, to place calls.");
+    }
+    if (busy >= cap) {
+      throw new BillingError(429, "too_many_calls", `Your plan allows ${cap} calls at once, and ${cap} are on the line. Try again when one ends.`);
+    }
+    // Every call in progress will use at least a minute of what is left.
+    if (!s.unmetered && busy >= left) {
+      throw new BillingError(429, "too_many_calls", "Your remaining minutes are in use by calls in progress. Try again when one ends, or top up.");
+    }
+    await db.query("INSERT INTO meta (key, value) VALUES ($1, $2)", [key, String(Date.now() + HOLD_SECS * 1000)]);
+  });
+  return async () => {
+    await asSystem((db) => db.query("DELETE FROM meta WHERE key = $1", [key]))
+      .catch((err) => logger.warn({ err: err.message }, "could not give back a call hold; it expires by itself"));
+  };
+}
+
+/** Whether this organization could place a call now; holds nothing. */
+export async function assertCanCall(orgId) {
+  await (await reserveCall(orgId))();
 }
 
 /**
