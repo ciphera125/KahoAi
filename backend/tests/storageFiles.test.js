@@ -76,7 +76,7 @@ describe("only spreadsheets, in folders named for what is in them", () => {
     const b = await owner(); await aCall(b);
     await archiveOnce();
     const log = find(MAIN, "call-log/")[0];
-    expect(log.path).toMatch(new RegExp(`^call-log/org_[0-9a-f]+/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}\\.csv$`));
+    expect(log.path).toMatch(new RegExp(`^call-log/Acme/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}\\.csv$`));
     const [head, ...rows] = rowsOf(log);
     expect(head).toEqual(expect.arrayContaining(["Call", "Started (IST)", "Agent", "Direction", "Outcome", "Length (seconds)", "Number (last 4 digits)"]));
     expect(rows).toHaveLength(1);
@@ -88,7 +88,7 @@ describe("only spreadsheets, in folders named for what is in them", () => {
     const b = await owner(); await aCall(b);
     await publishCallFiles(CALL);
     const t = puts.find((x) => x.bucket === MAIN && x.path.startsWith("call-transcripts/"));
-    expect(t.path).toMatch(/^call-transcripts\/\d{4}-\d{2}-\d{2}_\d{4}_99999999\.csv$/);
+    expect(t.path).toMatch(/^call-transcripts\/Acme\/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2} - number ending 3210\.csv$/);
     const [head, ...rows] = rowsOf(t);
     expect(head).toEqual(["Time (IST)", "Who spoke", "What was said"]);
     expect(rows.map((r) => r[1])).toEqual(["Agent", "Caller"]);

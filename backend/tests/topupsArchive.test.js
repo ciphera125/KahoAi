@@ -45,18 +45,18 @@ describe("the top-up folder", () => {
   });
 
   it("files the request, the confirmation and the credit under its own folder, by day", async () => {
-    const { org, t } = await aTopupPaid();
+    const { t } = await aTopupPaid();
     const r = await archiveOnce();
     expect(r.failed).toBe(0);
-    const file = puts.find((p) => p.path.startsWith(`topups-and-minutes/${org}/`));
-    expect(file.path).toBe(`topups-and-minutes/${org}/${day(istDay())}.csv`);
+    const file = puts.find((p) => p.path.startsWith(`topups-and-minutes/Acme/`));
+    expect(file.path).toBe(`topups-and-minutes/Acme/${day(istDay())}.csv`);
     const rows = lines(file);
     expect(rows.filter((x) => x.Reference).map((x) => x["What happened"])).toEqual(["requested", "paid and minutes added"]);
     expect(rows.find((x) => x["What happened"] === "requested")).toMatchObject({ Minutes: "250", "Price per minute (paise)": "550", "Amount (paise)": "137500", Reference: t.reference });
     expect(rows.filter((x) => !x.Reference).map((x) => [x["What happened"], x.Minutes])).toEqual([["minutes from the plan", "1100"], ["minutes added by a top-up", "250"]]);
   });
 
-  it("holds no name, e-mail, number or reference to a person, and no per-call usage", async () => {
+  it("names who asked, and holds no e-mail, number or per-call usage", async () => {
     const { b, org } = await aTopupPaid();
     await db.query(`INSERT INTO calls (call_id, org_id, duration_secs, started_at) VALUES ('call-zzzz-0001', $1, 130, now())`, [org]);
     await Billing.settleUsage("call-zzzz-0001");
@@ -64,17 +64,16 @@ describe("the top-up folder", () => {
     await archiveOnce();
     const body = puts.filter((p) => p.path.startsWith("topups-and-minutes/")).map((p) => p.body).join("\n");
     expect(body).not.toMatch(/@/);
-    expect(body).not.toContain(b.user.name);
     expect(body).not.toMatch(/9876543210/);
     expect(body).not.toMatch(/call-zzzz-0001|usage/);
-    expect(lines({ body })).toEqual(expect.arrayContaining([expect.objectContaining({ By: b.user.id })]));
+    expect(lines({ body })).toEqual(expect.arrayContaining([expect.objectContaining({ By: b.user.name })]));
   });
 
   it("puts a request in the day it was made and its confirmation in the day it was decided", async () => {
-    const { org, t } = await aTopupPaid();
+    const { t } = await aTopupPaid();
     await db.query("UPDATE topups SET created_at = now() - interval '1 day' WHERE id = $1", [t.id]);
     await archiveOnce({ days: 3 });
-    const files = puts.filter((p) => p.path.startsWith(`topups-and-minutes/${org}/`));
+    const files = puts.filter((p) => p.path.startsWith(`topups-and-minutes/Acme/`));
     expect(files).toHaveLength(2);
     const events = Object.fromEntries(files.map((f) => [f.path.split("/").pop().replace(".csv", ""), lines(f).filter((x) => x.Reference).map((x) => x["What happened"])]));
     expect(Object.values(events).sort()).toEqual([["paid and minutes added"], ["requested"]]);
@@ -88,7 +87,7 @@ describe("the top-up folder", () => {
     await archiveOnce();
     const rows = puts.flatMap(lines).filter((x) => x.Reference);
     expect(rows.map((x) => x["What happened"])).toEqual(["requested", "withdrawn"]);
-    expect(rows.at(-1).By).toBe(b.user.id);
+    expect(rows.at(-1).By).toBe(b.user.name);
   });
 
   it("a refusal from Storage is counted and tried again, and the database stays the record", async () => {

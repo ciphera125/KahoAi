@@ -1,6 +1,7 @@
 // Filing each organization's records in Supabase Storage, in its own bucket, as spreadsheets (CSV) only: they open
 // in Excel, Numbers or Google Sheets, and every folder and column is named for what it holds.
 //
+//   (<organization> is its name, saved as organizations.folder_name; ids inside a row are written as names: names.js)
 //   who-changed-what/<organization>/<year>/<month>/<day>.csv         who changed what
 //   agent-tool-activity/<organization>/<year>/<month>/<day>.csv      tools made or changed, and every tool call
 //   kaho-builder-requests/<organization>/<year>/<month>/<day>.csv    what Kaho Builder was asked
@@ -9,7 +10,7 @@
 //   topups-and-minutes/<organization>/<year>/<month>/<day>.csv       every top-up request, decision and credit of the minute wallet
 // (call-recordings and call-transcripts are filed by callFiles.js. The platform's own records, kept for
 // Kaho staff, are in the separate admin bucket: archiveAdmin.js.)
-// Nothing here carries a person's name, phone number or e-mail: see redact.js.
+// People and calls are named (the owner's choice); phone numbers and e-mails are still removed: see redact.js.
 //
 // Storage cannot append, so a day's file is rewritten whole from the database (the record of truth)
 // each pass: running it twice, or after a failure, gives the same file. Days are India's days.
@@ -22,6 +23,7 @@ import * as Call from "../models/Call.js";
 import * as CallAnswer from "../models/CallAnswer.js";
 import * as ErrorLog from "../models/ErrorLog.js";
 import { redactPII } from "../models/redact.js";
+import { callLabel, idNames, orgFolder } from "./names.js";
 import { putCsv, recordingsConfigured } from "./storage.js";
 
 /** Where each kind of record lives in the customers' bucket. */
@@ -57,7 +59,7 @@ const ROLLUPS = {
     line: (r) => [stamp(r.at), r.agent_id, r.prompt, r.reply, r.outcome, r.kind, list(r.names), r.edited_from] },
   // One row per event, each in the day it happened: a request is filed on the day it was asked for and its
   // confirmation on the day it was decided, so rewriting a day's file never loses what an earlier day held.
-  // The people are ids ("kaho-staff" for an admin), and free text goes through the same redaction as the rest.
+  // The people are written by name ("kaho-staff" for an admin), and free text goes through the same redaction as the rest.
   topups: { head: ["When (IST)", "What happened", "Reference", "Minutes", "Price per minute (paise)", "Amount (paise)", "By", "Note"],
     rows: async (org, since) => {
       const events = (await systemQuery(
@@ -83,11 +85,12 @@ const ROLLUPS = {
       const calls = (await systemQuery(
         `SELECT e.at, e.call_id, e.name, e.event, e.ok, e.secs, e.turn, e.text FROM call_events e
           WHERE e.org_id = $1 AND e.event IN ('tool', 'tool_rejected') AND e.at >= $2 ORDER BY e.at, e.id`, [org, since])).rows
-        .map((r) => ({ at: r.at, kind: "tool call", who: r.call_id, what: r.event === "tool_rejected" ? "refused" : "ran", tool: r.name, ok: r.ok === null ? "" : yn(r.ok), secs: r.secs ?? "", turn: r.turn ?? "", detail: redactPII(r.text) }));
+        .map((r) => ({ at: r.at, kind: "tool call", id: r.call_id, what: r.event === "tool_rejected" ? "refused" : "ran", tool: r.name, ok: r.ok === null ? "" : yn(r.ok), secs: r.secs ?? "", turn: r.turn ?? "", detail: redactPII(r.text) }));
+      for (const c of calls) c.who = await callLabel(org, c.id);
       return [...changes, ...calls].sort((a, b) => new Date(a.at) - new Date(b.at));
     },
     line: (r) => [stamp(r.at), r.kind, r.who, r.what, r.tool, r.ok, r.secs, r.turn, r.detail] },
-  // One row per finished call, filed under the day it ended. Nothing says who the person was: only the last four digits of their number.
+  // One row per finished call, filed under the day it ended. The call is named as its files are; of the number, only the last four digits.
   calls: { head: ["Call", "Started (IST)", "Ended (IST)", "Agent", "Direction", "Outcome", "Reason it ended", "Length (seconds)", "Number (last 4 digits)", "Summary", "Lead saved", "Cost"],
     rows: async (org, since) => {
       const { rows } = await systemQuery(
@@ -96,11 +99,11 @@ const ROLLUPS = {
       const out = [];
       for (const r of rows) {
         const meta = await Call.forFiles(org, r.call_id).catch(() => ({}));
-        out.push({ ...r, at: r.ended_at, agent: meta.agent ?? "", summary: redactPII(r.summary ?? "", { names: [meta.name] }) });
+        out.push({ ...r, at: r.ended_at, label: await callLabel(org, r.call_id), agent: meta.agent ?? "", summary: redactPII(r.summary ?? "", { names: [meta.name] }) });
       }
       return out;
     },
-    line: (r) => [r.call_id, stamp(r.started_at), stamp(r.ended_at), r.agent, r.direction, r.status, r.cause, r.duration_secs, String(r.peer ?? "").replace(/\D/g, "").slice(-4), r.summary, yn(r.lead), r.cost] },
+    line: (r) => [r.label, stamp(r.started_at), stamp(r.ended_at), r.agent, r.direction, r.status, r.cause, r.duration_secs, String(r.peer ?? "").replace(/\D/g, "").slice(-4), r.summary, yn(r.lead), r.cost] },
   answers: { head: ["Call", "Saved at (IST)", "Question", "Answer", "What the caller said"],
     rows: async (org, since) => {
       const { rows } = await systemQuery(
@@ -110,7 +113,7 @@ const ROLLUPS = {
         const meta = await Call.forFiles(org, id).catch(() => ({}));
         for (const a of await CallAnswer.forCall(org, id).catch(() => [])) {
           const clean = (t) => redactPII(t ?? "", { names: [meta.name] });
-          out.push({ at: a.at ?? a.created_at ?? meta.startedAt, call: id, label: a.label || a.field_key, value: clean(a.value), raw: clean(a.raw_text) });
+          out.push({ at: a.at ?? a.created_at ?? meta.startedAt, call: await callLabel(org, id), label: a.label || a.field_key, value: clean(a.value), raw: clean(a.raw_text) });
         }
       }
       return out;
@@ -119,7 +122,7 @@ const ROLLUPS = {
 };
 
 /** One kind of record for one organization: a file per day, each rewritten whole. */
-async function fileRollup(kind, org, now, days) {
+async function fileRollup(kind, org, now, days, names) {
   const spec = ROLLUPS[kind];
   const first = istDay(new Date(now.getTime() - (days - 1) * DAY_MS)); // the whole of the oldest day, never half of it
   const rows = await spec.rows(org, new Date(`${first}T00:00:00+05:30`));
@@ -130,9 +133,10 @@ async function fileRollup(kind, org, now, days) {
   }
   let filed = 0;
   let failed = 0;
+  const folder = byDay.size ? await orgFolder(org) : "";
   for (const [day, items] of byDay) {
-    const path = `${FOLDERS[kind]}/${org}/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`;
-    if (await putCsv(path, sheet(spec.head, items.map(spec.line)))) filed++; else failed++;
+    const path = `${FOLDERS[kind]}/${folder}/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`;
+    if (await putCsv(path, sheet(spec.head, items.map((r) => spec.line(r).map(names))))) filed++; else failed++;
   }
   return { filed, failed };
 }
@@ -150,12 +154,13 @@ export async function archiveOnce({ days = 2, now = new Date(), orgId = null } =
   let failed = 0;
   try {
     const orgs = orgId ? [{ id: orgId }] : (await systemQuery("SELECT id FROM organizations")).rows;
+    const names = await idNames();
     for (const { id: org } of orgs) {
       let orgFailed = 0;
       const before = filed;
       try {
         for (const kind of Object.keys(ROLLUPS)) {
-          const r = await fileRollup(kind, org, now, days);
+          const r = await fileRollup(kind, org, now, days, names);
           filed += r.filed; orgFailed += r.failed;
         }
       } catch (err) {

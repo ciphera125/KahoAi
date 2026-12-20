@@ -27,6 +27,7 @@ beforeEach(async () => { await freshDb(); puts = []; refuse = false; useModel(nu
 
 const CALL = "99999999-9999-9999-9999-999999999999";
 const THEN = "2026-11-08T10:25:00.000Z";
+import { orgFolder } from "../src/services/names.js";
 const orgId = async (email = "asha@acme.in") => (await db.query(
   "SELECT m.org_id AS id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1", [email])).rows[0].id;
 const at = (p) => puts.find((x) => x.path.startsWith(p));
@@ -52,7 +53,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
   it("files the day's audit log under who-changed-what/<organization>/<year>/<month>/<day>.csv", async () => {
     const b = await owner();
     await b.post("/api/agents").send({ name: "Ria", prompt: "You are Ria." });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     const r = await archiveOnce();
     expect(r.failed).toBe(0);
     const file = at(`who-changed-what/${org}/`);
@@ -68,18 +69,18 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const b = await owner();
     await aFinishedCall(b);
     await b.post("/api/custom-tools").send({ label: "Check stock", description: "Use when asked about stock.", url: "https://api.example.com/stock", method: "POST", inputs: [{ label: "Item", type: "text" }] });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     const all = puts.filter((x) => x.path.startsWith(`agent-tool-activity/${org}/`)).flatMap(table);
     expect(all.find((e) => e.Kind === "tool change")).toMatchObject({ What: "created", Tool: "Check stock" });
-    expect(all.find((e) => e.Kind === "tool call")).toMatchObject({ Tool: "save_answer", Worked: "yes", "Who or which call": CALL });
+    expect(all.find((e) => e.Kind === "tool call")).toMatchObject({ Tool: "save_answer", Worked: "yes", "Who or which call": "2026-11-08 15.55.00 - Ravi Kumar" });
   });
 
   it("files what Builder was asked under kaho-builder-requests/", async () => {
     const b = await owner();
     useModel(async () => ({ message: { content: "Which stylist?" } }));
     await b.post("/api/assistant/message").send({ messages: [{ role: "user", content: "book salon appointments" }] });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce();
     expect(table(at(`kaho-builder-requests/${org}/`))[0]).toMatchObject({ "What was asked": "book salon appointments", Outcome: "asked" });
   });
@@ -87,20 +88,20 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
   it("files a finished call as one row of the day's call-log, with only the last four digits of the number", async () => {
     const b = await owner();
     await aFinishedCall(b);
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     const f = at(`call-log/${org}/`);
     expect(f.path).toBe(`call-log/${org}/2026/11/2026-11-08.csv`);
     const rows = table(f);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ Call: CALL, "Number (last 4 digits)": "3210", Agent: "Ria", "Started (IST)": "2026-11-08 15:55 IST" });
-    expect(f.body).not.toMatch(/Ravi|Kumar|9876543210/);
+    expect(rows[0]).toMatchObject({ Call: "2026-11-08 15.55.00 - Ravi Kumar", "Number (last 4 digits)": "3210", Agent: "Ria", "Started (IST)": "2026-11-08 15:55 IST" });
+    expect(f.body).not.toContain("9876543210"); // the name names the call; the number stays cut
   });
 
   it("files the answers saved on a call under call-answers/", async () => {
     const b = await owner();
     await aFinishedCall(b);
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     const rows = puts.filter((x) => x.path.startsWith(`call-answers/${org}/`)).flatMap(table);
     expect(rows.length).toBeGreaterThanOrEqual(0); // present when the call saved an answer
@@ -109,7 +110,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
   it("files a call once, and not while it is still going", async () => {
     const b = await owner();
     await aFinishedCall(b, { ended: false });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     expect(at(`call-log/${org}/`)).toBeUndefined();
     await internal("post", `/internal/v1/calls/${CALL}/events`).send({ events: [{ event: "call_end", at: "2026-11-08T10:28:20.000Z" }] });
@@ -138,8 +139,8 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const other = await owner({ email: "zoya@other.in", organization: "Other" });
     await other.post("/api/agents").send({ name: "Zed", prompt: "You are Zed." });
     await archiveOnce();
-    const a = await orgId();
-    const z = await orgId("zoya@other.in");
+    const a = await orgFolder(await orgId());
+    const z = await orgFolder(await orgId("zoya@other.in"));
     expect(at(`who-changed-what/${a}/`).body).not.toMatch(/Zed/);
     expect(at(`who-changed-what/${z}/`).body).not.toMatch(/Ria/);
   });
@@ -149,8 +150,8 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     await a.post("/api/agents").send({ name: "Ria", prompt: "You are Ria." });
     const other = await owner({ email: "zoya@other.in", organization: "Other" });
     await other.post("/api/agents").send({ name: "Zed", prompt: "You are Zed." });
-    const orgA = await orgId();
-    const orgZ = await orgId("zoya@other.in");
+    const orgA = await orgFolder(await orgId());
+    const orgZ = await orgFolder(await orgId("zoya@other.in"));
     puts = [];
     const r = await a.post("/api/archive/run").send({});
     expect(r.status).toBe(200);
@@ -170,7 +171,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const b = await owner();
     useModel(async () => ({ message: { content: "ok" } }));
     await b.post("/api/assistant/message").send({ messages: [{ role: "user", content: "ask Ravi Kumar to confirm ravi@acme.in or 9876543210" }] });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce();
     const f = at(`kaho-builder-requests/${org}/`).body;
     expect(f).not.toMatch(/ravi@acme|9876543210/);
@@ -181,7 +182,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const b = await owner();
     useModel(async () => ({ message: { content: "ok" } }));
     await b.post("/api/assistant/message").send({ messages: [{ role: "user", content: "=HYPERLINK(\"http://evil.test\",\"x\")" }] });
-    const org = await orgId();
+    const org = await orgFolder(await orgId());
     await archiveOnce();
     const cells = table(at(`kaho-builder-requests/${org}/`)).map((r) => r["What was asked"]);
     expect(cells[0].startsWith("'=")).toBe(true);

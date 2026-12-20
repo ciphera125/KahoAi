@@ -30,8 +30,8 @@ beforeEach(async () => { await freshDb(); log = []; refuse = false; });
 
 const CALL = "99999999-9999-9999-9999-999999999999";
 const BUCKET = "/storage/v1/object/call-recordings";
-const REC = "call-recordings/2026-11-08_1555_99999999";
-const TXT = "call-transcripts/2026-11-08_1555_99999999";
+const REC = "call-recordings/Acme/2026-11-08 15.55.00 - Ravi Kumar";
+const TXT = "call-transcripts/Acme/2026-11-08 15.55.00 - Ravi Kumar";
 
 async function aFinishedCall(b, { name = "Ravi Kumar", recorded = true } = {}) {
   await line(b);
@@ -55,7 +55,7 @@ async function aFinishedCall(b, { name = "Ravi Kumar", recorded = true } = {}) {
 const row = async () => (await db.query("SELECT recording_path, transcript_path FROM calls WHERE call_id = $1", [CALL])).rows[0];
 
 describe("a call's files in Supabase Storage", () => {
-  it("files the recording in call-recordings, named for the day and time and nothing about the person", async () => {
+  it("files the recording in call-recordings, in the organization's folder, named for the time and the caller", async () => {
     const b = await owner();
     await aFinishedCall(b);
     await publishCallFiles(CALL);
@@ -69,7 +69,7 @@ describe("a call's files in Supabase Storage", () => {
     const b = await owner();
     await aFinishedCall(b);
     await publishCallFiles(CALL);
-    const put = log.find((r) => r.method === "POST" && r.url === `${BUCKET}/${TXT}.csv`);
+    const put = log.find((r) => r.method === "POST" && r.url === encodeURI(`${BUCKET}/${TXT}.csv`));
     expect(put.type).toMatch(/^text\/csv/);
     expect(put.body).not.toMatch(/Ravi|Kumar|9876543210|\+91/);
     expect(put.body).toContain("Caller,Hi");
@@ -99,7 +99,7 @@ describe("a call's files in Supabase Storage", () => {
     await aFinishedCall(b, { name: '../../etc/passwd "x"' });
     await publishCallFiles(CALL);
     const { recording_path: path } = await row();
-    expect(path).toMatch(/^call-recordings\/[A-Za-z0-9_-]+\.opus$/);
+    expect(path).toMatch(/^call-recordings\/Acme\/[A-Za-z0-9 ._()-]+\.opus$/);
     expect(path).not.toContain("..");
   });
 
@@ -141,7 +141,7 @@ describe("a call's files in Supabase Storage", () => {
     await publishCallFiles(CALL);
     const r = await b.get(`/api/calls/${CALL}/recording`);
     expect(r.status).toBe(200);
-    expect(r.body.url).toContain(`${REC}.opus`);
+    expect(decodeURIComponent(r.body.url)).toContain(`${REC}.opus`);
     expect(r.body.download_url).toContain(`download=${encodeURIComponent("Ravi-Kumar_2026-11-08_1555_99999999.opus")}`);
   });
 });
@@ -155,7 +155,7 @@ describe("they are deleted together", () => {
     log = [];
     await runOnce({ days: 60 });
     const deleted = log.filter((r) => r.method === "DELETE").map((r) => r.url);
-    expect(deleted).toEqual(expect.arrayContaining([`${BUCKET}/${REC}.opus`, `${BUCKET}/${TXT}.csv`]));
+    expect(deleted).toEqual(expect.arrayContaining([encodeURI(`${BUCKET}/${REC}.opus`), encodeURI(`${BUCKET}/${TXT}.csv`)]));
     expect(await row()).toEqual({ recording_path: null, transcript_path: null });
   });
 });
