@@ -109,3 +109,14 @@ def test_the_backend_is_given_time_to_run_its_migrations():
         # `docker compose up` gives up on the backend before it was ever asked (2026-12-06).
         start = health["start_interval"]
         assert start.endswith("s") and int(start[:-1]) <= 10, f"{name}: start_interval is {start}"
+
+
+def test_the_voice_address_sends_security_headers():
+    root = Path(__file__).resolve().parents[3]
+    caddy = (root / "deploy" / "Caddyfile").read_text()
+    block = caddy[caddy.index("voice.{$DOMAIN}"):]
+    for header in ('Strict-Transport-Security "max-age=31536000; includeSubDomains"',
+                   'X-Content-Type-Options "nosniff"', 'X-Frame-Options "DENY"',
+                   'Referrer-Policy "no-referrer"',
+                   "Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\""):
+        assert header in block, header
