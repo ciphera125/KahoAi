@@ -2,12 +2,12 @@
 // in Excel, Numbers or Google Sheets, and every folder and column is named for what it holds.
 //
 //   (<organization> is its name, saved as organizations.folder_name; ids inside a row are written as names: names.js)
-//   who-changed-what/<organization>/<year>/<month>/<day>.csv         who changed what
-//   agent-tool-activity/<organization>/<year>/<month>/<day>.csv      tools made or changed, and every tool call
-//   kaho-builder-requests/<organization>/<year>/<month>/<day>.csv    what Kaho Builder was asked
-//   call-log/<organization>/<year>/<month>/<day>.csv                 one row per finished call
-//   call-answers/<organization>/<year>/<month>/<day>.csv             what was saved on calls
-//   topups-and-minutes/<organization>/<year>/<month>/<day>.csv       every top-up request, decision and credit of the minute wallet
+//   who-changed-what/<organization>/<year>/<month name>/<date>.csv         who changed what
+//   agent-tool-activity/<organization>/<year>/<month name>/<date>.csv      tools made or changed, and every tool call
+//   kaho-builder-requests/<organization>/<year>/<month name>/<date>.csv    what Kaho Builder was asked
+//   call-log/<organization>/<year>/<month name>/<date>.csv                 one row per finished call
+//   call-answers/<organization>/<year>/<month name>/<date>.csv             what was saved on calls
+//   topups-and-minutes/<organization>/<year>/<month name>/<date>.csv       every top-up request, decision and credit of the minute wallet
 // (call-recordings and call-transcripts are filed by callFiles.js. The platform's own records, kept for
 // Kaho staff, are in the separate admin bucket: archiveAdmin.js.)
 // People and calls are named (the owner's choice); phone numbers and e-mails are still removed: see redact.js.
@@ -23,7 +23,7 @@ import * as Call from "../models/Call.js";
 import * as CallAnswer from "../models/CallAnswer.js";
 import * as ErrorLog from "../models/ErrorLog.js";
 import { redactPII } from "../models/redact.js";
-import { callLabel, idNames, orgFolder } from "./names.js";
+import { callLabel, dayPath, idNames, orgFolder } from "./names.js";
 import { putCsv, recordingsConfigured } from "./storage.js";
 
 /** Where each kind of record lives in the customers' bucket. */
@@ -135,7 +135,7 @@ async function fileRollup(kind, org, now, days, names) {
   let failed = 0;
   const folder = byDay.size ? await orgFolder(org) : "";
   for (const [day, items] of byDay) {
-    const path = `${FOLDERS[kind]}/${folder}/${day.slice(0, 4)}/${day.slice(5, 7)}/${day}.csv`;
+    const path = `${FOLDERS[kind]}/${folder}/${dayPath(day)}.csv`;
     if (await putCsv(path, sheet(spec.head, items.map((r) => spec.line(r).map(names))))) filed++; else failed++;
   }
   return { filed, failed };

@@ -3,6 +3,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { config } from "../src/config/env.js";
+import { dayPath } from "../src/services/names.js";
 import { db, freshDb, owner } from "./helpers.js";
 import * as Billing from "../src/models/Billing.js";
 import { archiveOnce, FOLDERS, istDay } from "../src/services/archive.js";
@@ -29,7 +30,7 @@ afterAll(async () => { config.BILLING_ENFORCED = false; await new Promise((r) =>
 beforeEach(async () => { await freshDb(); puts = []; refuse = false; });
 
 const lines = (file) => { const [h, ...rows] = parseCsv(file.body.replace(/^\uFEFF/, "")); return rows.map((r) => Object.fromEntries(h.map((k, n) => [k, r[n]]))); };
-const day = (d) => `${d.slice(0, 4)}/${d.slice(5, 7)}/${d}`;
+const day = dayPath;
 async function aTopupPaid() {
   const b = await owner();
   const org = b.user.org_id;

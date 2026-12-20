@@ -2,6 +2,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { config } from "../src/config/env.js";
+import { dayPath } from "../src/services/names.js";
 import { db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js";
 import { archiveOnce } from "../src/services/archive.js";
 import { archiveAdmin } from "../src/services/archiveAdmin.js";
@@ -50,7 +51,7 @@ describe("readable names in Storage", () => {
     await db.query("UPDATE calls SET transcript_path = NULL");
     await publishCallFiles(CALL);
     const folder = await orgFolder((await orgs())[0]);
-    expect(puts.map((p) => p.path)).toContain(`call-transcripts/${folder}/2026-11-08 15.55.00 - Ravi Kumar.csv`);
+    expect(puts.map((p) => p.path)).toContain(`call-transcripts/${folder}/08 November 2026 15.55.00 - Ravi Kumar.csv`);
   });
 
   it("files records under the organization's name, with no internal id in any path or cell", async () => {
@@ -76,6 +77,13 @@ describe("readable names in Storage", () => {
   it("makes a safe path out of any name", async () => {
     expect(safeName("  ../Café & Sons / Pune  ")).toBe("Cafe Sons Pune");
     const h = await addOrg("org_cccccccccccc", "आशा क्लिनिक");
-    expect(await orgFolder(h)).toMatch(/^Organization \d{4}-\d{2}-\d{2}$/);
+    expect(await orgFolder(h)).toMatch(/^Organization \d{2} [A-Z][a-z]+ \d{4}$/);
+  });
+});
+
+describe("dates in storage names", () => {
+  it("writes the month as a word, in the folder and in the file", () => {
+    expect(dayPath("2026-12-05")).toBe("2026/December/05 December 2026");
+    expect(dayPath("2027-01-31")).toBe("2027/January/31 January 2027");
   });
 });

@@ -1,7 +1,7 @@
 // A call's files in Supabase Storage, named so a person can find them.
 //
 // The voice service uploads a recording as `2026/11/<call id>.opus`, the only name it can know.
-// The Studio then files it as `call-recordings/<organization>/2026-11-08 15.55.00 - Ravi Kumar.opus` and writes the
+// The Studio then files it as `call-recordings/<organization>/08 November 2026 15.55.00 - Ravi Kumar.opus` and writes the
 // transcript as a spreadsheet of the same name under `call-transcripts`, so a recording and its words are easy to
 // find (names.js). The file is named for the caller; inside the transcript, contact details are still removed.
 //

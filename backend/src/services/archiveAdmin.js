@@ -1,10 +1,10 @@
 // Kaho staff's own records, in a bucket of their own (SUPABASE_ADMIN_BUCKET), apart from every customer's:
 //
-//   admin-activity/<year>/<month>/<day>.csv           everything an admin did, and who did it
+//   admin-activity/<year>/<month name>/<date>.csv           everything an admin did, and who did it
 //   organizations/organizations-and-plans.csv         every organization: its plan, status and minutes (a snapshot)
 //   organizations/plans-and-rates.csv                 the rate card
-//   customer-requests/<year>/<month>/<day>.csv        what customers asked Kaho for, and the answer
-//   all-topups/<year>/<month>/<day>.csv               every top-up of every organization
+//   customer-requests/<year>/<month name>/<date>.csv        what customers asked Kaho for, and the answer
+//   all-topups/<year>/<month name>/<date>.csv               every top-up of every organization
 //   people/admin-accounts.csv                         who has an admin login
 //   people/all-users.csv, all-emails.csv, unique-users.csv   everyone on the platform (the lists that used to be 3 to 5)
 //
@@ -16,7 +16,7 @@ import { sheet, stamp } from "../utils/csv.js";
 import { logger } from "../utils/logger.js";
 import { ADMIN_FOLDERS, istDay } from "./archive.js";
 import { usersExport } from "./archiveUsers.js";
-import { idNames } from "./names.js";
+import { dayPath, idNames } from "./names.js";
 import { adminConfigured, putCsv } from "./storage.js";
 import { config } from "../config/env.js";
 
@@ -29,7 +29,7 @@ async function daily(folder, head, fetchRows, line, now, days, names) {
   const byDay = new Map();
   for (const r of rows) { const d = istDay(new Date(r.at)); byDay.set(d, [...(byDay.get(d) ?? []), r]); }
   const files = [];
-  for (const [d, items] of byDay) files.push([`${folder}/${d.slice(0, 4)}/${d.slice(5, 7)}/${d}.csv`, sheet(head, items.map((r) => line(r).map(names)))]);
+  for (const [d, items] of byDay) files.push([`${folder}/${dayPath(d)}.csv`, sheet(head, items.map((r) => line(r).map(names)))]);
   return files;
 }
 

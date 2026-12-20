@@ -2,6 +2,7 @@ import http from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db, freshDb, internal, line, member, owner, publish, OURS } from "./helpers.js";
 import { useModel } from "../src/models/llm.js";
+import { dayPath } from "../src/services/names.js";
 import { archiveOnce, FOLDERS, istDay, status } from "../src/services/archive.js";
 import { parseCsv } from "../src/utils/csv.js";
 
@@ -57,7 +58,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const r = await archiveOnce();
     expect(r.failed).toBe(0);
     const file = at(`who-changed-what/${org}/`);
-    expect(file.path).toBe(`who-changed-what/${org}/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}.csv`);
+    expect(file.path).toBe(`who-changed-what/${org}/${dayPath(istDay())}.csv`);
     expect(file.type).toMatch(/^text\/csv/);
     // Signing up is recorded too, so the agent she created is a row in the file, not its first row.
     const made = table(file).find((row) => /Created the agent Ria/.test(row["What happened"]));
@@ -73,7 +74,7 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     await archiveOnce({ days: 400 });
     const all = puts.filter((x) => x.path.startsWith(`agent-tool-activity/${org}/`)).flatMap(table);
     expect(all.find((e) => e.Kind === "tool change")).toMatchObject({ What: "created", Tool: "Check stock" });
-    expect(all.find((e) => e.Kind === "tool call")).toMatchObject({ Tool: "save_answer", Worked: "yes", "Who or which call": "2026-11-08 15.55.00 - Ravi Kumar" });
+    expect(all.find((e) => e.Kind === "tool call")).toMatchObject({ Tool: "save_answer", Worked: "yes", "Who or which call": "08 November 2026 15.55.00 - Ravi Kumar" });
   });
 
   it("files what Builder was asked under kaho-builder-requests/", async () => {
@@ -91,10 +92,10 @@ describe("each organization's records are filed in Supabase Storage as spreadshe
     const org = await orgFolder(await orgId());
     await archiveOnce({ days: 400 });
     const f = at(`call-log/${org}/`);
-    expect(f.path).toBe(`call-log/${org}/2026/11/2026-11-08.csv`);
+    expect(f.path).toBe(`call-log/${org}/2026/November/08 November 2026.csv`);
     const rows = table(f);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ Call: "2026-11-08 15.55.00 - Ravi Kumar", "Number (last 4 digits)": "3210", Agent: "Ria", "Started (IST)": "2026-11-08 15:55 IST" });
+    expect(rows[0]).toMatchObject({ Call: "08 November 2026 15.55.00 - Ravi Kumar", "Number (last 4 digits)": "3210", Agent: "Ria", "Started (IST)": "2026-11-08 15:55 IST" });
     expect(f.body).not.toContain("9876543210"); // the name names the call; the number stays cut
   });
 

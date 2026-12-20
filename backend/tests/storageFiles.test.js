@@ -3,6 +3,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { config } from "../src/config/env.js";
+import { dayPath } from "../src/services/names.js";
 import { db, freshDb, internal, line, owner, publish, OURS } from "./helpers.js";
 import { useModel } from "../src/models/llm.js";
 import { archiveOnce, istDay, FOLDERS, ADMIN_FOLDERS } from "../src/services/archive.js";
@@ -76,7 +77,7 @@ describe("only spreadsheets, in folders named for what is in them", () => {
     const b = await owner(); await aCall(b);
     await archiveOnce();
     const log = find(MAIN, "call-log/")[0];
-    expect(log.path).toMatch(new RegExp(`^call-log/Acme/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}\\.csv$`));
+    expect(log.path).toMatch(new RegExp(`^call-log/Acme/${dayPath(istDay())}\\.csv$`));
     const [head, ...rows] = rowsOf(log);
     expect(head).toEqual(expect.arrayContaining(["Call", "Started (IST)", "Agent", "Direction", "Outcome", "Length (seconds)", "Number (last 4 digits)"]));
     expect(rows).toHaveLength(1);
@@ -88,7 +89,7 @@ describe("only spreadsheets, in folders named for what is in them", () => {
     const b = await owner(); await aCall(b);
     await publishCallFiles(CALL);
     const t = puts.find((x) => x.bucket === MAIN && x.path.startsWith("call-transcripts/"));
-    expect(t.path).toMatch(/^call-transcripts\/Acme\/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2} - number ending 3210\.csv$/);
+    expect(t.path).toMatch(/^call-transcripts\/Acme\/\d{2} [A-Z][a-z]+ \d{4} \d{2}\.\d{2}\.\d{2} - number ending 3210\.csv$/);
     const [head, ...rows] = rowsOf(t);
     expect(head).toEqual(["Time (IST)", "Who spoke", "What was said"]);
     expect(rows.map((r) => r[1])).toEqual(["Agent", "Caller"]);
@@ -118,10 +119,10 @@ describe("the admin's records have a bucket of their own", () => {
     expect(r.failed).toBe(0);
     const names = puts.map((p) => p.path);
     expect(names).toEqual(expect.arrayContaining([
-      expect.stringMatching(new RegExp(`^admin-activity/${istDay().slice(0, 4)}/${istDay().slice(5, 7)}/${istDay()}\\.csv$`)),
+      expect.stringMatching(new RegExp(`^admin-activity/${dayPath(istDay())}\\.csv$`)),
       "organizations/organizations-and-plans.csv", "organizations/plans-and-rates.csv", "people/admin-accounts.csv",
       "people/all-users.csv", "people/all-emails.csv", "people/unique-users.csv",
-      expect.stringMatching(/^customer-requests\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2}\.csv$/), expect.stringMatching(/^all-topups\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2}\.csv$/)]));
+      expect.stringMatching(/^customer-requests\/\d{4}\/[A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/), expect.stringMatching(/^all-topups\/\d{4}\/[A-Z][a-z]+\/\d{2} [A-Z][a-z]+ \d{4}\.csv$/)]));
     for (const p of puts) { expect(p.path).toMatch(/\.csv$/); expect(p.type).toMatch(/^text\/csv/); }
     const orgs = rowsOf(puts.find((p) => p.path === "organizations/organizations-and-plans.csv"));
     expect(orgs[0]).toEqual(expect.arrayContaining(["Organization", "Name", "Plan", "Status", "Minutes left", "People"]));

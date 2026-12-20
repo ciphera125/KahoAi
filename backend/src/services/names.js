@@ -12,6 +12,15 @@ const parts = (when) => new Intl.DateTimeFormat("en-CA", { timeZone: IST, year: 
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(when))
   .reduce((o, x) => ({ ...o, [x.type]: x.value }), {});
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const dated = (year, month, day) => `${day} ${MONTHS[month - 1]} ${year}`;
+
+/** A day's record file under its organization, the month written as a word: 2026/December/20 December 2026. */
+export const dayPath = (day) => {
+  const [y, m, d] = day.split("-");
+  return `${y}/${MONTHS[m - 1]}/${dated(y, m, d)}`;
+};
+
 /** The organization's folder, chosen once and saved. A second "Acme" gets "Acme 2". */
 export async function orgFolder(orgId) {
   const read = async () => (await systemQuery("SELECT name, folder_name, created_at FROM organizations WHERE id = $1", [orgId])).rows[0];
@@ -20,7 +29,7 @@ export async function orgFolder(orgId) {
   if (row.folder_name) return row.folder_name;
   // A name with no English letters at all (Hindi, say) cannot be a path: the day it joined stands in.
   const p = parts(row.created_at);
-  const base = safeName(row.name) || `Organization ${p.year}-${p.month}-${p.day}`;
+  const base = safeName(row.name) || `Organization ${dated(p.year, p.month, p.day)}`;
   for (let n = 1; n <= 500; n++) {
     try {
       await systemQuery("UPDATE organizations SET folder_name = $2 WHERE id = $1 AND folder_name IS NULL", [orgId, n === 1 ? base : `${base} ${n}`]);
@@ -32,7 +41,7 @@ export async function orgFolder(orgId) {
   throw new Error("could not choose a folder name");
 }
 
-/** "2026-11-08 15.55.00 - Ravi Kumar": when the call started and who it was with. */
+/** "08 November 2026 15.55.00 - Ravi Kumar": when the call started and who it was with. */
 export async function callLabel(orgId, callId) {
   const { rows: [c] } = await systemQuery(
     `SELECT c.started_at, c.peer,
@@ -47,7 +56,7 @@ export async function callLabel(orgId, callId) {
   let when = "undated";
   if (c.started_at) {
     const p = parts(c.started_at);
-    when = `${p.year}-${p.month}-${p.day} ${p.hour}.${p.minute}.${p.second}`;
+    when = `${dated(p.year, p.month, p.day)} ${p.hour}.${p.minute}.${p.second}`;
   }
   return `${when} - ${who}${c.earlier ? ` ${c.earlier + 1}` : ""}`; // two calls in one second stay two files
 }

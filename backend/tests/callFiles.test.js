@@ -30,8 +30,8 @@ beforeEach(async () => { await freshDb(); log = []; refuse = false; });
 
 const CALL = "99999999-9999-9999-9999-999999999999";
 const BUCKET = "/storage/v1/object/call-recordings";
-const REC = "call-recordings/Acme/2026-11-08 15.55.00 - Ravi Kumar";
-const TXT = "call-transcripts/Acme/2026-11-08 15.55.00 - Ravi Kumar";
+const REC = "call-recordings/Acme/08 November 2026 15.55.00 - Ravi Kumar";
+const TXT = "call-transcripts/Acme/08 November 2026 15.55.00 - Ravi Kumar";
 
 async function aFinishedCall(b, { name = "Ravi Kumar", recorded = true } = {}) {
   await line(b);
