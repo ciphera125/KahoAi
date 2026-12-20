@@ -39,19 +39,20 @@ def box(tmp_path):
     git(origin, "commit", "-m", "one")
     (app / "deploy/.env.backend").write_text("SERVER_ONLY")
     (stubs / "docker").write_text('#!/bin/sh\necho "$@" >> "$DOCKER_LOG"\n'
-                                  'case "$*" in *"/busy"*) echo "$BUSY";; esac\n')
+                                  'case "$*" in *"/busy"*) echo "$BUSY";;\n'
+                                  '*"exec -T caddy cat"*) echo "$RUNNING";; esac\n')
     (stubs / "curl").write_text('#!/bin/sh\ncat "$CI_FILE"\n')
     for f in stubs.iterdir():
         f.chmod(0o755)
 
-    def run(conclusion="success", calls=0, jobs=("test", "backend", "web")):
+    def run(conclusion="success", calls=0, jobs=("test", "backend", "web"), running="x"):
         ci = tmp_path / "ci.json"
         ci.write_text(json.dumps({"check_runs": [
             {"name": n, "status": "completed", "conclusion": conclusion} for n in jobs]}))
         env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "REPO_URL": str(origin),
                "SRC_DIR": str(tmp_path / "src"), "APP_DIR": str(app), "CI_FILE": str(ci),
                "DOCKER_LOG": str(tmp_path / "docker.log"), "BUSY": json.dumps({"calls": calls}),
-               "HEALTH_TRIES": "0"}
+               "HEALTH_TRIES": "0", "RUNNING": running}
         done = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
         log = tmp_path / "docker.log"
         return done, (log.read_text() if log.exists() else ""), app
@@ -85,3 +86,32 @@ def test_the_same_commit_is_not_deployed_twice(box):
     box()
     _, docker, _ = box()
     assert docker.count(" up -d\n") == 1
+
+
+RECREATE = "up -d --force-recreate caddy"
+
+
+def test_a_proxy_already_running_the_file_is_left_alone(box):
+    _, docker, _ = box()
+    assert RECREATE not in docker
+
+
+def test_a_stale_proxy_is_recreated_although_the_file_was_copied_on_an_earlier_run(box):
+    box(calls=1, running="old")  # copies the new file, then waits for the call
+    _, docker, _ = box(running="old")
+    assert RECREATE in docker
+
+
+def test_a_stale_proxy_is_recreated_when_there_is_nothing_new_to_deploy(box, tmp_path):
+    box()
+    (tmp_path / "docker.log").unlink()
+    done, docker, _ = box(running="old")
+    assert done.returncode == 0, done.stderr
+    assert RECREATE in docker
+
+
+def test_a_stale_proxy_is_not_recreated_during_a_call(box, tmp_path):
+    box()
+    (tmp_path / "docker.log").unlink()
+    _, docker, _ = box(calls=1, running="old")
+    assert RECREATE not in docker
