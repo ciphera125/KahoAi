@@ -12,6 +12,24 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-20, evening. **Read first: what is live and what is open.**
+
+- **Live:** `origin/main` and the server are on `23daf07`, which includes the phone-slot release with its safety net, the proxy
+  refresh in `deploy/autodeploy.sh`, and the Studio/admin motion work (pushed at 20:15 IST).
+- **Also published:** `b5a9c0a` (Storage: unchanged record files are not uploaded again).
+- **Asked for, not started:** name Storage folders and files after the organization or person instead of internal ids.
+  Needs the owner's answers first (database change, caller names in file names, moving existing files).
+- Open security and server items are kept privately in `~/.kaho/`, not in this public repo.
+
+Last updated: 2026-12-20. **The next piece of
+work asked for is motion "Part 2" (section 6): plan first, nothing built yet.**
+
+- **Git:** `origin/main` == `origin/dev` == `acb0ae1`; this handoff is committed on local `dev` only. CI, the server's pull and the live sites were
+  not checked.
+- **Motion Part 1 wiring and Part 2 are on `main` (`23daf07`, pushed 2026-12-20); CI passed and the live Studio has the new code. ** Browser-checked on local Studio and admin the same day, with reduced motion and 1,200 contacts; not yet tried on a real phone, trackpad or screen reader. Section 6's "nothing built" is out of date.
+
+Previous header follows.
+
 Last updated: 2026-12-16. **Newest, read first: no product code changed. Two reports and one honest readiness answer; two decisions are waiting on the owner.**
 
 - **Reports are private, on the owner's Mac only, not in this public repo:** `~/.kaho/cost-report/` (cost per call minute, with a per-call CSV) and
@@ -594,6 +612,8 @@ full CI steps (ruff + 299 tests) and looped `tests/test_recording.py` 5x at 2 CP
 by screenshot. Earlier: green on #18 to #21 and #23 to #25; #15 to #17 and earlier-red runs
 were the pyaudio failure. Check `git log origin/main..` at the start of a session.
 
+**State on 2026-12-20:** `origin/main` and `origin/dev` at `acb0ae1`; local `dev` ahead by the handoff commit.
+
 ## 3. What exists (file map)
 
 ```
@@ -644,6 +664,9 @@ leads/<date>.jsonl       captured leads          (gitignored; holds names/number
 recordings/<id>.recording.wav  call audio, caller left, agent right (gitignored; unmasked; 60 days
                          locally; since 2026-11-03 also uploaded unmasked to Supabase Storage
                          bucket call-recordings, which the 60-day retention does NOT yet reach)
+frontend/src/components/motion/  shared motion (motion 14.9.1): tokens in motion.js (SPRING, KNOB, MAGNET, POP, FADE), Switch, HoldButton,
+                         Magnetic, GlideTabs, skeletons, ProgressButton, ActionMenu/DropPanel, SearchExpand. NOT used on any page yet
+scripts/capped.mjs       test runner with a memory and time cap; `npm test` in frontend/ and admin/ goes through it
 CLEANROOM.md             decision log with sources; add a row for every non-obvious choice
 ```
 
@@ -1047,6 +1070,50 @@ Never claim any of these works until a real call shows it.
 
 ## 6. Open work, in the owner's order
 
+**NEXT, asked 2026-12-20: micro-interactions Part 2 (10 effects, Studio and admin). Plan first; nothing built.**
+Reusable components on top of `frontend/src/components/motion/`, reusing its timing and spring tokens; do not duplicate Part 1.
+
+The effects and where the owner wants them:
+1. Dark mode wipe: clip-path circle from the toggle (View Transitions API, fallback cross-fade). If there were no dark mode: do not build it, skip.
+2. Number odometer: Overview stats, credits, minutes used, call counts, Usage totals, bulk progress. Indian/lakh grouping where already used,
+   tabular numerals.
+3. Text decode: very sparingly (Kaho Builder finishing a tool or prompt, one or two empty-state or success headings). Never transcripts, names,
+   numbers or anything read quickly.
+4. Drag lift: wherever order can be changed (knowledge documents, agent tool order, prompt versions, bulk queue), with keyboard reordering.
+5. Avatar fan-out on hover or tap: team members, agents on a campaign, contact tags or owners.
+6. Toast stack replacing current toasts: depth, expand on hover, swipe or click to dismiss, pause on hover; errors stay until dismissed and are
+   announced to screen readers.
+7. Swipe actions (archive, delete) on Contacts, Calls and Tasks in the narrow layout, touch and trackpad only; desktop keeps buttons/menu.
+   Delete: hold-to-confirm only for high-cost actions, otherwise Undo.
+8. Checkmark draw with ring: save success, agent publish, number verified, test call passed, campaign created.
+9. Carousel depth (centre large, sides back and blurred): voice picker, agent templates, similar pick-one screens. Arrows and swipe.
+10. Delete collapse with Undo toast: contacts, tasks, tools, knowledge docs, API keys, invites.
+
+Hard rules:
+- Reduced motion everywhere (instant or simple fade), and close the existing gaps (pop-ups, sidebar pill, page fade).
+- Animate only transform and opacity (clip-path for the wipe). 1,000+ contact lists stay fast: no per-row animation on first load; virtualised
+  lists must work with drag and collapse.
+- Keyboard and screen-reader usable; focus never lost after delete, drop or dismiss.
+- Under 300ms for most things, one spring style. If an effect slows an all-day task (calls list, live call screen), skip it there and say so.
+  Nothing on the live call screen may hide or delay transcript text or the end-call control.
+- Marketing site: do not touch (hash-locked, never links to app. or admin.).
+- Tests for logic (reorder result, odometer formatting, toast queue, undo). No `assert.equal` on DOM elements (`assert.ok(a === b)`);
+  `NODE_OPTIONS=--max-old-space-size=2048`.
+- Commits on `dev` as Aditya Nair only, no co-author. No push, merge to `main` or deploy without approval.
+
+Order of work: report which of the 10, the exact screens, what to skip and why, any new dependency (none preferred beyond the approved jsdom and
+`@testing-library/react`). Then small steps, shared components first; after each, run the Studio and admin suites and report pass counts and peak
+memory.
+
+Checked in the code on 2026-12-20, for that plan (text searches, not a full read):
+- **Dark mode exists** (default `:root`, light is `data-theme="light"`), with a toggle in Studio and admin: effect 1 applies.
+- **No place where order can be changed** was found (the only drop target is the Bulk file upload): effect 4 has nothing to attach to unless
+  reordering is built first. Ask.
+- **No virtualised list** was found.
+- Toasts are one at a time (`ToastProvider` in `ui.jsx`; errors currently vanish after 12s).
+- `styles.css` has a global rule stopping CSS animation under reduced motion, so find where the named gaps really are before fixing.
+- Part 1 components are not used on any page. Admin's `npm test` runs `.test.js` only and has no DOM test setup.
+
 **From 2026-12-14 (before the older list below):**
 1. Confirm the server updated; then check the admin screens and add one real number.
 2. Admin accounts: create the other two; on live, the server's `ADMIN_EMAILS` must include them.
@@ -1354,6 +1421,7 @@ signature validation below (`eeef867`). Remaining:
 apps/voice/venv/bin/python apps/voice/main.py      # local mic/speaker
 apps/voice/venv/bin/python apps/voice/server.py    # phone server (needs the Plivo env vars)
 python scripts/check_providers.py                  # one real call per provider
+cd frontend && npm test   # capped runner; same in admin/. Never bare `node --test`
 python scripts/latency_summary.py
 cd apps/voice && venv/bin/pytest -q
 apps/voice/venv/bin/ruff check --config apps/voice/pyproject.toml .   # from the repo root
@@ -3003,3 +3071,13 @@ rule with the first add still unchecked.** Nothing in this session has been hear
 - **Readiness answer:** fit for a hand-held pilot with a few customers, not yet for public sale or regulated industries.
 - **Cost report** and **tool-call accuracy report** written to `~/.kaho/` (see the header). Both use test calls only, and parts are estimates.
 - **Next:** owner picks the use case and approves the spend; then run the scenarios, then propose fixes for approval, test first.
+
+## Session 2026-12-18 to 12-20: launch hygiene, motion Part 1, security audit
+
+- **Studio:** bigger three-dots button and future-dated payment tests (`9c43405`, `ac3b46c`, Aayushi).
+- **Launch:** no way into the Studio from kahoai.in; app. and admin. are noindex; sitemap dates. Footer hash re-taken on the owner's say-so.
+- **Website:** contact column in the footer, section links work from every page (`cc96591`). HSTS (`5867d32`).
+- **Tests:** `scripts/capped.mjs` caps memory and time after a runaway test filled the Mac.
+- **Motion Part 1:** shared components and tests (`d38e3c4`), not yet used on any page.
+- **Tests as the audit report records them (not re-run for this handoff):** API 1179 (34 skipped), Studio 197, admin 13, voice 1239, website 84.
+- **Handoff updated** and motion Part 2 recorded as the next task. No code changed by this step.
