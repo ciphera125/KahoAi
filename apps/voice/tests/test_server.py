@@ -225,3 +225,44 @@ def test_log_sink_defaults_to_info_and_honours_log_level(monkeypatch):
     assert server.log_level() == "DEBUG"
     monkeypatch.setenv("LOG_LEVEL", "bogus")
     assert server.log_level() == "INFO"
+
+
+# --- a slot taken is always given back ------------------------------------------
+
+
+def _connect_and_be_refused(client, call):
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/ws?stream={server.issue_stream(call)}"):
+            pass
+
+
+def _call(**changes):
+    return {"caller": None, "agent": None, "max_secs": 600, "studio_agent": None, **changes}
+
+
+def test_an_unknown_persona_gives_its_slot_back(client):
+    _connect_and_be_refused(client, _call(agent="no-such-agent"))
+    assert server.ws_limiter().live == 0
+
+
+def test_a_broken_duration_setting_gives_its_slot_back(client, monkeypatch):
+    monkeypatch.setenv("MAX_CALL_DURATION_SECS", "soon")
+    _connect_and_be_refused(client, _call())
+    assert server.ws_limiter().live == 0
+
+
+def test_a_crash_before_the_call_starts_gives_its_slot_back(client, monkeypatch):
+    def broken():
+        raise RuntimeError("store unreadable")
+
+    monkeypatch.setattr(server.studio_link, "configured", lambda: False)
+    monkeypatch.setattr(server.agents_store, "default_store", broken)
+    with pytest.raises(RuntimeError, match="store unreadable"):
+        with client.websocket_connect(f"/ws?stream={server.issue_stream(_call())}") as ws:
+            ws.receive_text()
+    assert server.ws_limiter().live == 0
+
+
+def test_a_slot_is_allowed_the_longest_call_plus_a_margin(client, monkeypatch):
+    monkeypatch.setenv("MAX_CALL_DURATION_SECS", "900")
+    assert server.ws_limiter().hold_secs == 900 + server.SLOT_MARGIN_SECS

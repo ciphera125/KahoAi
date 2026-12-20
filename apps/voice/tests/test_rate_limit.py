@@ -2,6 +2,7 @@
 server, no websocket, no I/O, just the two counters and the clock."""
 
 import pytest
+import rate_limit
 from rate_limit import (
     ConnectionLimiter,
     ws_max_concurrent_calls,
@@ -105,3 +106,32 @@ def test_invalid_values_raise_instead_of_falling_back(monkeypatch, raw):
     monkeypatch.setenv("WS_MAX_CONCURRENT_CALLS", raw)
     with pytest.raises(ValueError):
         ws_max_concurrent_calls()
+
+
+# --- the safety net: a slot nobody gave back -------------------------------------
+
+
+def test_a_slot_held_too_long_is_released_and_logged(monkeypatch):
+    clock, errors = [0.0], []
+    monkeypatch.setattr(rate_limit.logger, "error", errors.append)
+    limiter = ConnectionLimiter(100, 1, clock=lambda: clock[0], hold_secs=900)
+    assert limiter.try_accept("1.1.1.1") is None
+    clock[0] = 900
+    assert limiter.live == 1 and errors == []
+    clock[0] = 901
+    assert limiter.live == 0
+    assert len(errors) == 1 and "1.1.1.1" in errors[0]
+    assert limiter.try_accept("2.2.2.2") is None
+
+
+def test_a_late_release_does_not_free_someone_elses_slot():
+    clock = [0.0]
+    limiter = ConnectionLimiter(100, 5, clock=lambda: clock[0], hold_secs=900)
+    old, new = object(), object()
+    limiter.try_accept("1.1.1.1", old)
+    clock[0] = 901
+    limiter.try_accept("2.2.2.2", new)
+    limiter.release(old)
+    assert limiter.live == 1
+    limiter.release(new)
+    assert limiter.live == 0

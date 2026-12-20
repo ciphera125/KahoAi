@@ -48,6 +48,7 @@ import uvicorn
 import uvicorn.config
 from dotenv import load_dotenv
 from duration_limit import (
+    DEFAULT_MAX_SECS,
     configured_ceiling,
     end_after_goodbye,
     enforce_max_duration,
@@ -80,6 +81,8 @@ HANGUP_TIMEOUT_SECS = 10.0
 TRANSFER_TIMEOUT_SECS = 10.0
 # Five cutoff steps, each bounded by duration_limit.STEP_TIMEOUT_SECS, plus slack.
 CUTOFF_FINISH_SECS = 55.0
+# Past the longest call, how long its /ws slot may still be held (cutoff, summary, teardown).
+SLOT_MARGIN_SECS = 300.0
 
 # Plivo carries the call as 8kHz mu-law in both directions.
 PHONE_LINE_RATE = 8000
@@ -102,7 +105,12 @@ _ws_limiter: ConnectionLimiter | None = None
 def ws_limiter() -> ConnectionLimiter:
     global _ws_limiter
     if _ws_limiter is None:
-        _ws_limiter = ConnectionLimiter(ws_rate_limit_per_minute(), ws_max_concurrent_calls())
+        try:
+            longest = configured_ceiling()
+        except ValueError:  # each call is refused for this; the limiter still has to work
+            longest = DEFAULT_MAX_SECS
+        _ws_limiter = ConnectionLimiter(ws_rate_limit_per_minute(), ws_max_concurrent_calls(),
+                                        hold_secs=longest + SLOT_MARGIN_SECS)
     return _ws_limiter
 
 
@@ -575,49 +583,51 @@ async def stream(websocket: WebSocket, stream: str | None = Query(None)):
     caller, agent = call["caller"], call["agent"]
     max_secs, studio_agent = call["max_secs"], call["studio_agent"]
     ip = client_ip(websocket)
-    if reason := ws_limiter().try_accept(ip):
+    slot = object()
+    if reason := ws_limiter().try_accept(ip, slot):
         # loguru's own line already carries a timestamp; name the IP and the
         # limit explicitly so a real spike and a probing attacker both show up
         # on a plain grep of this log, not just as an unexplained close code.
         logger.warning(f"Rejecting /ws from {ip}: {reason}")
         await websocket.close(code=1013)
         return
-    # The query string is not trusted just because the token matched: an unknown
-    # agent must reject this one call, never take the server down (load_system_prompt
-    # exits the process on a missing file).
-    persona_path = None
-    if agent:
+    # Everything from here on is inside the try: however this ends, the slot is given back.
+    try:
+        # The query string is not trusted just because the token matched: an unknown
+        # agent must reject this one call, never take the server down (load_system_prompt
+        # exits the process on a missing file).
+        persona_path = None
+        if agent:
+            try:
+                persona_path = personas.resolve(agent)
+            except ValueError as e:
+                logger.error(f"Rejecting the stream: {e}")
+                await websocket.close(code=1008)
+                return
         try:
-            persona_path = personas.resolve(agent)
+            limit = resolve_max_duration(max_secs if max_secs and math.isfinite(max_secs) else None)
         except ValueError as e:
             logger.error(f"Rejecting the stream: {e}")
-            await websocket.close(code=1008)
+            await websocket.close(code=1011)
             return
-    try:
-        limit = resolve_max_duration(max_secs if max_secs and math.isfinite(max_secs) else None)
-    except ValueError as e:
-        logger.error(f"Rejecting the stream: {e}")
-        await websocket.close(code=1011)
-        return
-    if studio_link.configured():
-        # What /answer read from the Studio seconds ago: asking again would put a
-        # network round trip between pickup and the greeting.
-        agent_config = call.get("agent_config")
-    else:
-        # Read again, not trusted from the URL: an agent deleted while the phone rang
-        # leaves this call on the default persona rather than failing it.
-        agent_config = agents_store.default_store().call_config(studio_agent)
-    if agent_config:
-        limit = min(limit, agent_config["max_secs"])
-    # Only passed when it is not the default, so a call with nothing to say about language
-    # is run exactly as it was before there was a choice.
-    chosen = language.clean_mode(call.get("language"))
-    extra = {"language": chosen} if chosen != language.DEFAULT else {}
-    try:
+        if studio_link.configured():
+            # What /answer read from the Studio seconds ago: asking again would put a
+            # network round trip between pickup and the greeting.
+            agent_config = call.get("agent_config")
+        else:
+            # Read again, not trusted from the URL: an agent deleted while the phone rang
+            # leaves this call on the default persona rather than failing it.
+            agent_config = agents_store.default_store().call_config(studio_agent)
+        if agent_config:
+            limit = min(limit, agent_config["max_secs"])
+        # Only passed when it is not the default, so a call with nothing to say about language
+        # is run exactly as it was before there was a choice.
+        chosen = language.clean_mode(call.get("language"))
+        extra = {"language": chosen} if chosen != language.DEFAULT else {}
         await _run_call(websocket, env("WEBHOOK_SECRET"), caller, persona_path, limit,
                         agent_config=agent_config, outbound=bool(call.get("outbound")), **extra)
     finally:
-        ws_limiter().release()
+        ws_limiter().release(slot)
 
 
 _HOST = re.compile(r"^[A-Za-z0-9.:-]{1,64}$")

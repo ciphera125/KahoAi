@@ -15,6 +15,10 @@ before the websocket is even accepted). Two independent limits:
   60 seconds (a rejected attempt never counts against the caller's own quota);
 - global: how many accepted connections are open right now, across every IP.
 
+As a safety net, a slot held longer than `hold_secs` (the longest a call can run, plus a margin)
+is taken back and logged: one that is never released would otherwise count as a live call for ever,
+which also stops the server from updating itself.
+
 Single-process, single-event-loop state: there is no lock, because nothing
 here awaits between reading and updating its counters, so one check-and-update
 call can never interleave with another.
@@ -24,6 +28,8 @@ import math
 import os
 import time
 from collections import defaultdict
+
+from loguru import logger
 
 # One tunnel or proxy address carries every call, and a bulk group is up to 10 at once.
 DEFAULT_PER_IP_PER_MINUTE = 60
@@ -68,31 +74,48 @@ class ConnectionLimiter:
         per_ip_per_minute: int,
         max_concurrent: int,
         clock=time.monotonic,
+        hold_secs: float = math.inf,
     ):
         self._per_ip_per_minute = per_ip_per_minute
         self._max_concurrent = max_concurrent
         self._clock = clock
         self._recent: dict[str, list[float]] = defaultdict(list)
-        self._concurrent = 0
+        self.hold_secs = hold_secs
+        self._slots: dict[object, tuple[str, float]] = {}  # slot -> (ip, when taken)
 
-    def try_accept(self, ip: str) -> str | None:
-        """None if accepted (and counted); otherwise which limit was hit, to log."""
+    def try_accept(self, ip: str, slot: object | None = None) -> str | None:
+        """None if accepted (and counted); otherwise which limit was hit, to log.
+        Pass a `slot` to release() exactly this connection later."""
+        self._expire()
         now = self._clock()
         window = [t for t in self._recent[ip] if now - t < WINDOW_SECS]
         self._recent[ip] = window
         if len(window) >= self._per_ip_per_minute:
             return f"per-IP limit ({self._per_ip_per_minute}/min)"
-        if self._concurrent >= self._max_concurrent:
+        if len(self._slots) >= self._max_concurrent:
             return f"global concurrent limit ({self._max_concurrent})"
         window.append(now)
-        self._concurrent += 1
+        self._slots[object() if slot is None else slot] = (ip, now)
         return None
 
     @property
     def live(self) -> int:
         """How many accepted connections have not been released."""
-        return self._concurrent
+        self._expire()
+        return len(self._slots)
 
-    def release(self) -> None:
-        """Call exactly once for every try_accept() that returned None."""
-        self._concurrent = max(0, self._concurrent - 1)
+    def release(self, slot: object | None = None) -> None:
+        """Call exactly once for every try_accept() that returned None. A slot already taken back
+        for being held too long is ignored, so it cannot free another call's place."""
+        if slot is None:
+            slot = next(iter(self._slots), None)
+        self._slots.pop(slot, None)
+
+    def _expire(self) -> None:
+        now = self._clock()
+        for slot, (ip, taken) in list(self._slots.items()):
+            if now - taken > self.hold_secs:
+                del self._slots[slot]
+                logger.error(f"Released a call slot from {ip} held for {now - taken:.0f}s, "
+                             f"longer than any call can run ({self.hold_secs:g}s): "
+                             "it was never given back")
