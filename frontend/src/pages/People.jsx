@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { del, get, patch, post } from "../api.js";
 import { can, isAdmin, useAuth } from "../auth.jsx";
 import { ago, Avatar, Icon, Info, Menu, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const INVITABLE = ["manager", "builder", "operator", "viewer"];
 // What each role means, in plain words, for the person choosing it. Enforced on the server (permissions.js).
@@ -68,9 +69,7 @@ export default function People() {
         <div className="card">
           <div className="card-head"><span className="card-title">Invite someone<Info text="Make a code for the role you want, and send it to the person. They type it when they create their account and join with exactly that role." /></span></div>
           <p className="hint">Choose the role first. The code gives that role and nothing more; it works once, for a week.</p>
-          <div className="chips" role="radiogroup" aria-label="Role the code gives">
-            {INVITABLE.map((id) => <button key={id} type="button" role="radio" aria-checked={role === id} className={`chip${role === id ? " on" : ""}`} onClick={() => setRole(id)}>{labelOf(id)}</button>)}
-          </div>
+          <GlideTabs look="chips" kind="choice" label="Role the code gives" items={INVITABLE.map((id) => [id, labelOf(id)])} value={role} onChange={setRole} />
           <RoleDetail id={role} label={labelOf(role)} />
           <div className="actions"><button type="button" className="primary" onClick={makeCode}><Icon name="plus" />Make a {labelOf(role)} code</button></div>
           {codes.length > 0 && (

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { post } from "../api.js";
 import { Modal, Spinner, useToast } from "../../../frontend/src/ui.jsx";
 import { Head, RequestCard, useServerPage } from "../parts.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 const FILTERS = [["open", "Waiting"], ["done", "Answered"], ["dismissed", "Closed"]];
 
@@ -19,7 +20,7 @@ export default function Requests() {
   return (
     <section>
       <Head title="Requests" sub="What organizations have asked Kaho for. Approving a plan starts it and adds its minutes, so approve once the payment is in. Top-ups are approved under Top-ups or on the organization's page." />
-      <div className="chips">{FILTERS.map(([id, label]) => <button key={id} type="button" className={`chip${status === id ? " on" : ""}`} onClick={() => setStatus(id)}>{label}</button>)}</div>
+      <GlideTabs look="chips" kind="choice" label="Which requests" items={FILTERS} value={status} onChange={setStatus} />
       {!d ? <Spinner /> : d.requests.length === 0 ? <div className="card"><div className="empty">Nothing here.</div></div> : (
         <div className="req-grid">{d.requests.map((r) => <RequestCard key={r.id} r={r} onAnswer={(req, action) => { setAsking({ r: req, action }); setText(""); }} />)}</div>
       )}

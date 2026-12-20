@@ -10,6 +10,8 @@ import { can, useMe } from "../auth.jsx";
 import { Info, Icon, Pager, Spinner, useConfirm, useToast, SaveButton, usePaged } from "../ui.jsx";
 import { SETTINGS_TABS } from "../nav.js";
 import { changed } from "../dirty.js";
+import { Switch } from "../components/motion/Switch.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const TABS = SETTINGS_TABS;
 
@@ -25,10 +27,7 @@ export default function Settings() {
         <div><h1>Settings<Info text="Rules for your whole organization: calling hours, who can do what, booking meetings and your plan." /></h1>
           <div className="sub">The rules for your whole organization: who can do what, when calls may be made, and how meetings get booked.</div></div>
       </header>
-      <div className="seg" style={{ marginBottom: "var(--s4)" }}>
-        {TABS.filter(([id]) => (id !== "audit" && id !== "system") || can(me, "org.settings")).map(([id, label]) =>
-          <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}
-      </div>
+      <GlideTabs label="Settings" style={{ marginBottom: "var(--s4)" }} items={TABS.filter(([id]) => (id !== "audit" && id !== "system") || can(me, "org.settings"))} value={tab} onChange={setTab} />
       {tab === "organization" && <Organization />}
       {tab === "people" && <People />}
       {tab === "billing" && <Billing />}
@@ -160,7 +159,7 @@ function CallRules() {
       <div className="toggle-line">
         <div><b>Only call during certain hours</b>
           <div className="hint">Calls outside these hours are refused, and bulk calls wait until they open. TRAI allows commercial calls 09:00 to 21:00.</div></div>
-        <label className="switch"><input type="checkbox" checked={w.enabled} disabled={!editable} onChange={(e) => setWindow({ enabled: e.target.checked })} /><span /></label>
+        <Switch label="Only call during certain hours" checked={w.enabled} disabled={!editable} onChange={(e) => setWindow({ enabled: e.target.checked })} />
       </div>
       <div className="grid-2">
         <div className="field"><label className="f">From</label><input type="time" value={w.start} disabled={!editable || !w.enabled} onChange={(e) => setWindow({ start: e.target.value })} /></div>

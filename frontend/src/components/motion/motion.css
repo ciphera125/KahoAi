@@ -77,3 +77,7 @@
 
 /* nothing pretends to be part-way when it cannot move */
 @media (prefers-reduced-motion: reduce) { .mo-bar.moving, .mo-bone::after { display: none; } }
+
+/* tab rows that sit inside something else */
+.list > .seg { padding: 0 var(--s5); margin-bottom: 0; }
+.prompt-picks .chips { margin-bottom: var(--s4); }

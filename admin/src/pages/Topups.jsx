@@ -7,6 +7,7 @@ import { minutesText, rupees, TOPUP_WORDS } from "../../../frontend/src/billing.
 import { serverView } from "../../../frontend/src/paginate.js";
 import { Modal, Pager, Spinner, useToast, whenShort } from "../../../frontend/src/ui.jsx";
 import { Head } from "../parts.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 const FILTERS = [["pending", "Waiting"], ["paid", "Added"], ["rejected", "Not confirmed"], ["cancelled", "Withdrawn"], ["", "All"]];
 
@@ -33,9 +34,7 @@ export default function Topups() {
   return (
     <section>
       <Head title="Top-ups" sub="Confirm a payment and the minutes are added at once. The team is told either way." />
-      <div className="chips">
-        {FILTERS.map(([id, label]) => <button key={id || "all"} type="button" className={`chip${status === id ? " on" : ""}`} onClick={() => setStatus(id)}>{label}</button>)}
-      </div>
+      <GlideTabs look="chips" kind="choice" label="Which top-ups" items={FILTERS} value={status} onChange={setStatus} />
       <div className="card list">
         {!d ? <Spinner /> : d.topups.length === 0 ? <div className="empty">{status === "pending" ? "Nothing waiting. Every request has been dealt with." : "Nothing here."}</div> : (
           <div className="table-wrap"><table className="rows"><thead><tr><th>Asked</th><th>Organization</th><th>Minutes</th><th>Amount</th><th>Reference</th><th>Status</th><th /></tr></thead>

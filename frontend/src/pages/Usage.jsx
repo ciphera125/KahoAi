@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { get } from "../api.js";
 import { EmptyState, Spinner, useToast, usePaged } from "../ui.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const RANGES = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]];
 const n = (v) => Number(v ?? 0).toLocaleString("en-IN");
@@ -20,9 +21,7 @@ export default function Usage() {
   return (
     <div>
       <p className="hint" style={{ marginTop: 0 }}>Minutes your agents have spent on calls. Each call counts up to its next whole minute.</p>
-      <div className="seg" style={{ marginBottom: "var(--s4)" }}>
-        {RANGES.map(([v, l]) => <button key={v} className={days === v ? "on" : ""} onClick={() => setDays(v)}>{l}</button>)}
-      </div>
+      <GlideTabs kind="choice" label="Period" style={{ marginBottom: "var(--s4)" }} items={RANGES} value={days} onChange={setDays} />
       {!d ? <Spinner /> : (
         <>
           <div className="kpis" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>

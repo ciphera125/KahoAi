@@ -6,6 +6,7 @@ import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import { dueState } from "../toolCalls.js";
 import { EmptyState, Icon, Info, Modal, Pager, Spinner, useConfirm, useToast } from "../ui.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 // What needs doing first: overdue, then today. The counts come from the server and cover every task.
 const RANGES = [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["this_week", "This week"], ["yesterday", "Yesterday"]];
@@ -90,19 +91,11 @@ export default function Tasks() {
 
       <div className="task-filters">
         <span className="filter-label">When it is due<Info text="Filter by due date, by India's calendar. The numbers count every task still to do, whatever else is on screen." /></span>
-        <div className="seg" role="tablist" aria-label="When it is due">
-          {RANGES.map(([v, l]) => (
-            <button key={v} role="tab" aria-selected={range === v} className={range === v ? "on" : ""} onClick={() => { setRange(v); setPage(1); }}>
-              {l}{countFor(v) !== null && <span className="count">{countFor(v)}</span>}</button>))}
-        </div>
+        <GlideTabs kind="choice" label="When it is due" items={RANGES.map(([v, l]) => [v, l, countFor(v)])} value={range} onChange={(v) => { setRange(v); setPage(1); }} />
       </div>
       <div className="task-filters">
         <span className="filter-label">Show<Info text="Still to do, finished, or both." /></span>
-        <div className="seg" role="tablist" aria-label="Show">
-          {STATUSES.map(([v, l]) => (
-            <button key={v} role="tab" aria-selected={status === v} className={status === v ? "on" : ""} onClick={() => { setStatus(v); setPage(1); }}>
-              {l}{statusCount(v) !== null && <span className="count">{statusCount(v)}</span>}</button>))}
-        </div>
+        <GlideTabs kind="choice" label="Show" items={STATUSES.map(([v, l]) => [v, l, statusCount(v)])} value={status} onChange={(v) => { setStatus(v); setPage(1); }} />
         <div className="call-search" style={{ marginLeft: "auto", minWidth: 220 }}>
           <Icon name="search" />
           <input type="search" value={text} maxLength={100} placeholder="Find a task or a person" aria-label="Find a task or a person" title="Searches what the task says and the person it belongs to"

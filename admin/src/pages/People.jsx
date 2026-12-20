@@ -6,6 +6,7 @@ import { get, post, qs } from "../api.js";
 import { serverView } from "../../../frontend/src/paginate.js";
 import { Modal, Pager, Spinner, useConfirm, useToast, ago } from "../../../frontend/src/ui.jsx";
 import { Head, useDebounced } from "../parts.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 export default function People() {
   const toast = useToast();
@@ -29,10 +30,7 @@ export default function People() {
   return (
     <section>
       <Head title="People" sub="Two kinds of account, each with its own password." />
-      <div className="seg" style={{ marginBottom: "var(--s4)" }}>
-        <button type="button" className={tab === "studio" ? "on" : ""} onClick={() => setTab("studio")}>Studio accounts</button>
-        <button type="button" className={tab === "admin" ? "on" : ""} onClick={() => setTab("admin")}>Admin accounts</button>
-      </div>
+      <GlideTabs label="Kind of account" style={{ marginBottom: "var(--s4)" }} items={[["studio", "Studio accounts"], ["admin", "Admin accounts"]]} value={tab} onChange={setTab} />
       <p className="hint" style={{ marginBottom: "var(--s3)" }}>{tab === "studio"
         ? "Customers and their teams, who sign in to the Studio. Changing a password here changes it for the Studio only."
         : "Kaho staff, who sign in to this admin site. Changing a password here changes it for the admin site only. The same e-mail may also have a Studio account, with a different password."}</p>

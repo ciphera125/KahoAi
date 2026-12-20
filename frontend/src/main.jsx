@@ -5,6 +5,7 @@ import "./styles.css";
 import { AuthProvider } from "./auth.jsx";
 import { ToastProvider } from "./ui.jsx";
 import App from "./App.jsx";
+import { MotionRoot } from "./components/motion/MotionRoot.jsx";
 import { readTheme } from "./theme.js";
 
 // public/theme-init.js has already set the theme before the first paint; this repeats it in case that script was
@@ -13,12 +14,14 @@ try { document.documentElement.dataset.theme = readTheme(window.localStorage); }
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <MotionRoot>
+      <BrowserRouter>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </MotionRoot>
   </StrictMode>,
 );

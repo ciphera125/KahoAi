@@ -6,6 +6,7 @@ import "./admin.css";
 import { ToastProvider } from "../../frontend/src/ui.jsx";
 import { AdminProvider } from "./auth.jsx";
 import App from "./App.jsx";
+import { MotionRoot } from "../../frontend/src/components/motion/MotionRoot.jsx";
 import { readTheme } from "../../frontend/src/theme.js";
 
 // The same saved choice as the Studio's: dark unless this browser chose light. The stylesheet is dark until this
@@ -14,12 +15,14 @@ try { document.documentElement.dataset.theme = readTheme(window.localStorage); }
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BrowserRouter>
-      <ToastProvider>
-        <AdminProvider>
-          <App />
-        </AdminProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <MotionRoot>
+      <BrowserRouter>
+        <ToastProvider>
+          <AdminProvider>
+            <App />
+          </AdminProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </MotionRoot>
   </StrictMode>,
 );

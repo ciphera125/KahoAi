@@ -8,6 +8,8 @@ import { minutesText, planFacts, rupees, TOPUP_WORDS } from "../../../frontend/s
 import { Icon, Modal, Spinner, useConfirm, usePaged, useToast, whenShort, ago } from "../../../frontend/src/ui.jsx";
 import { dateOf, Head, RequestCard, StatusPill, useServerPage } from "../parts.jsx";
 import { TempPassword } from "./People.jsx";
+import { Switch } from "../../../frontend/src/components/motion/Switch.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 const TABS = [["requests", "Requests"], ["plan", "Plan and rates"], ["people", "People"], ["money", "Money"], ["rules", "Call rules"], ["calls", "Recent calls"]];
 const ROLES = ["admin", "manager", "builder", "operator", "viewer"];
@@ -62,7 +64,7 @@ export default function OrgDetail() {
           <button type="button" className="ghost small-btn" onClick={() => setTab("requests")}>See them</button></div>
       )}
 
-      <div className="seg">{TABS.map(([id, label]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <GlideTabs label="Organization" items={TABS} value={tab} onChange={setTab} />
 
       {tab === "requests" && (
         <div className="stack">
@@ -393,7 +395,7 @@ function RulesTab({ d, orgId, reload }) {
       <div className="card-head"><span className="card-title">Call rules for everyone in this organization</span></div>
       <p className="hint">The same rules the organization's own admins can set in Settings. They hold for every agent and every call.</p>
       <div className="toggle-line"><div><b>Only call during certain hours</b><div className="hint">TRAI allows commercial calls 09:00 to 21:00.</div></div>
-        <label className="switch"><input type="checkbox" checked={w.enabled} onChange={(e) => setW({ ...w, enabled: e.target.checked })} /><span /></label></div>
+        <Switch label="Only call during certain hours" checked={w.enabled} onChange={(e) => setW({ ...w, enabled: e.target.checked })} /></div>
       <div className="grid-2">
         <div className="field"><label className="f">From</label><input type="time" value={w.start} disabled={!w.enabled} onChange={(e) => setW({ ...w, start: e.target.value })} /></div>
         <div className="field"><label className="f">To</label><input type="time" value={w.end} disabled={!w.enabled} onChange={(e) => setW({ ...w, end: e.target.value })} /></div>

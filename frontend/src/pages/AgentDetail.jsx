@@ -9,10 +9,14 @@ import { KEYTERM_LIMIT, keytermsText, parseKeyterms } from "../keyterms.js";
 import { playPreview, stopPreview } from "../voicePreviews.js";
 import { publishState } from "../publish.js";
 import { Icon, Info, Menu, SaveButton, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
+import { Switch } from "../components/motion/Switch.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const TOOL_LABELS = {
   end_call: "End the call", capture_lead: "Save details", transfer_to_human: "Transfer to a person", call_webhook: "Your system (webhook)",
 };
+
+const TAB_WORDS = { prompt: "Prompt", tools: "Tools", questions: "Questions to save", knowledge: "Knowledge", settings: "Call settings", calls: "Call history", versions: "Versions" };
 
 export default function AgentDetail() {
   const { agentId } = useParams();
@@ -68,9 +72,7 @@ export default function AgentDetail() {
       {!can(me, "agents.edit") && <div className="card explain"><b>You can look at this agent but not change it.</b>
         <p className="hint">Ask an admin for a role that can build agents (Manager or Agent builder).</p></div>}
       {can(me, "agents.edit") && <PublishBar agent={agent} check={check} me={me} confirm={confirm} onChanged={load} />}
-      <div className="seg">
-        {TABS.map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "prompt" ? "Prompt" : t === "tools" ? "Tools" : t === "questions" ? "Questions to save" : t === "knowledge" ? "Knowledge" : t === "settings" ? "Call settings" : t === "calls" ? "Call history" : "Versions"}</button>)}
-      </div>
+      <GlideTabs label="Agent settings" items={TABS.map((t) => [t, TAB_WORDS[t]])} value={tab} onChange={setTab} />
       {tab === "prompt" && <PromptTab agent={agent} prompts={prompts} onChanged={load} />}
       {(tab === "tools" || tab === "questions") && (can(me, "agents.edit") || can(me, "tools.custom")) && (
         <div className="assist-bar"><span className="hint">Tell Kaho Builder what you need and it sets it up.</span><AssistantButton onClick={() => setChatting(true)} /></div>)}
@@ -298,7 +300,7 @@ function QuestionsTab({ agent, onChanged }) {
       <button className="ghost" onClick={add}><Icon name="plus" />Add a question</button>
       <div className="toggle-line" style={{ marginTop: "var(--s4)" }}>
         <div><b>Read it back before saving</b><div className="hint">For dates, amounts and phone numbers, the agent repeats what it heard and waits for a yes. Strongly recommended.</div></div>
-        <label className="switch"><input type="checkbox" checked={confirmAnswers} onChange={(e) => setConfirmAnswers(e.target.checked)} /><span /></label>
+        <Switch label="Read it back before saving" checked={confirmAnswers} onChange={(e) => setConfirmAnswers(e.target.checked)} />
       </div>
       <div className="actions"><SaveButton dirty={dirty} busy={busy} onClick={save} label="Save questions" /></div>
     </div>
@@ -431,9 +433,10 @@ function PromptTab({ agent, prompts, onChanged }) {
   return (
     <div className="grid-side">
       <div className="card">
-        <div className="chips">
-          {prompts.map((p) => <button key={p.id} className={`chip${p.id === sel ? " on" : ""}`} onClick={() => setSel(p.id)}>{p.name}{p.id === agent.active_prompt_id ? " · in use" : ""}</button>)}
-          <button className="chip" onClick={addPrompt}><Icon name="plus" />New prompt</button>
+        <div className="prompt-picks">
+          <GlideTabs look="chips" kind="choice" label="Prompt" items={prompts.map((p) => [p.id, p.id === agent.active_prompt_id ? `${p.name} · in use` : p.name])} value={sel} onChange={setSel}>
+            <button className="chip" onClick={addPrompt}><Icon name="plus" />New prompt</button>
+          </GlideTabs>
         </div>
         <div className="field"><label className="f">Prompt name</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field" style={{ position: "relative" }}><label className="f">Prompt</label>
@@ -505,7 +508,7 @@ function ToolsTab({ agent, tools, onChanged, shown = null, onShown }) {
         )}
         {!t.ready && <div className="hint" style={{ color: "var(--warn)" }}>Not set up for your organization yet. Ask Kaho support to switch it on before you use it.</div>}
       </div>
-      <label className="switch"><input type="checkbox" checked={picked.includes(t.name)} onChange={() => toggle(t.name)} /><span /></label>
+      <Switch label={t.label || TOOL_LABELS[t.name] || t.name} checked={picked.includes(t.name)} onChange={() => toggle(t.name)} />
     </div>
   );
   const own = tools.filter((t) => t.custom);
@@ -621,7 +624,7 @@ function SettingsTab({ agent, limits, languages, voices, onChanged }) {
           <div className="toggle-line">
             <div><b>If the caller goes quiet<Info text="When nobody speaks for this many seconds after the agent, it asks if they are still there. After the last try it says goodbye and hangs up, so a call is never left hanging in silence." /></b>
               <div className="hint">Ask “Are you still there?” when the line goes silent.</div></div>
-            <label className="switch"><input type="checkbox" checked={quiet.enabled} onChange={(e) => setQ({ enabled: e.target.checked })} /><span /></label>
+            <Switch label="If the caller goes quiet" checked={quiet.enabled} onChange={(e) => setQ({ enabled: e.target.checked })} />
           </div>
           {quiet.enabled && (
             <div className="grid-2">
@@ -639,7 +642,7 @@ function SettingsTab({ agent, limits, languages, voices, onChanged }) {
         <div className="actions"><SaveButton dirty={mainDirty} onClick={save} label="Save settings" /></div>
       </div>
       <div className="card">
-        <div className="card-head"><span className="card-title">Calling window</span><label className="switch"><input type="checkbox" checked={cw.enabled} onChange={(e) => setCw({ ...cw, enabled: e.target.checked })} /><span /></label></div>
+        <div className="card-head"><span className="card-title">Calling window</span><Switch label="Calling window" checked={cw.enabled} onChange={(e) => setCw({ ...cw, enabled: e.target.checked })} /></div>
         <p className="hint" style={{ marginBottom: "var(--s4)" }}>When on, this agent places calls only between these hours. A call outside the window is refused with a message, so no one is dialled at the wrong time. TRAI allows commercial calls 09:00–21:00.</p>
         <div className="grid-2">
           <div className="field"><label className="f">From</label><input type="time" value={cw.start} disabled={!cw.enabled} onChange={(e) => setCw({ ...cw, start: e.target.value })} /></div>

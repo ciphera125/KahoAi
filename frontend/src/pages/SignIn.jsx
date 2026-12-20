@@ -6,6 +6,7 @@ import { get, post } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { PasswordInput, useToast } from "../ui.jsx";
 import { googleStartUrl, takeGoogleError } from "../googleSignIn.js";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const ERR_FIELDS = {
   name: /name/i, email: /email/i, password: /password/i,
@@ -63,10 +64,7 @@ export default function SignIn() {
         <h1>{mode === "in" ? "Welcome back" : joining ? "Join your team" : "Create your organization"}</h1>
         <div className="sub">{mode === "in" ? "Sign in to run your calling agents." : joining ? "You have an invite code from your team." : "You will be its admin. Invite your team after."}</div>
         {googleErr && <div className="google-err" role="alert">{googleErr}</div>}
-        <div className="tabs" role="tablist">
-          <button type="button" className={mode === "in" ? "on" : ""} onClick={() => { setMode("in"); setFieldErr({}); }}>Sign in</button>
-          <button type="button" className={mode === "up" ? "on" : ""} onClick={() => { setMode("up"); setFieldErr({}); }}>Create account</button>
-        </div>
+        <GlideTabs look="box" label="Sign in or create an account" items={[["in", "Sign in"], ["up", "Create account"]]} value={mode} onChange={(v) => { setMode(v); setFieldErr({}); }} />
         <form onSubmit={submit} autoComplete="on">
           <label className="check code-ask">
             <input type="checkbox" checked={haveCode} onChange={(e) => { setHaveCode(e.target.checked); setFieldErr({}); }} />

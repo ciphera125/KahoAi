@@ -5,6 +5,7 @@ import { get, post } from "../api.js";
 import { useAdmin } from "../auth.jsx";
 import { LogoMark, Wordmark } from "../../../frontend/src/logo.jsx";
 import { PasswordInput, useToast } from "../../../frontend/src/ui.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 /** What it means when the backend cannot answer the admin site, so a person is not left reading "closed" for "broken". */
 export function backendProblem(e) {
@@ -45,10 +46,7 @@ export default function SignIn() {
         <div className="logo" style={{ marginBottom: "var(--s5)" }}><LogoMark size={48} /><b><Wordmark /> <span className="studio-tag admin-tag">Admin</span></b></div>
         <h1>{mode === "in" ? "Admin sign-in" : "Create your admin account"}</h1>
         <div className="sub">{mode === "in" ? "For Kaho AI staff only." : "Only Kaho AI staff named by the platform owner can do this, with the setup code."}</div>
-        <div className="tabs" role="tablist">
-          <button type="button" className={mode === "in" ? "on" : ""} onClick={() => { setMode("in"); setErr(null); }}>Sign in</button>
-          <button type="button" className={mode === "up" ? "on" : ""} onClick={() => { setMode("up"); setErr(null); }} disabled={!open} title={open ? "" : "Admin sign-up is closed"}>Create account</button>
-        </div>
+        <GlideTabs look="box" label="Sign in or create an account" items={open ? [["in", "Sign in"], ["up", "Create account"]] : [["in", "Sign in"]]} value={mode} onChange={(v) => { setMode(v); setErr(null); }} />
         <form onSubmit={submit} autoComplete="on">
           {mode === "up" && (
             <div className="field"><label className="f" htmlFor="ad-name">Your name</label>

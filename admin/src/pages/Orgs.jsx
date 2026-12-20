@@ -6,6 +6,7 @@ import { minutesText } from "../../../frontend/src/billing.js";
 import { serverView } from "../../../frontend/src/paginate.js";
 import { Pager, Spinner, useToast } from "../../../frontend/src/ui.jsx";
 import { dateOf, Head, StatusPill, useDebounced } from "../parts.jsx";
+import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
 
 const FILTERS = [["", "All"], ["active", "Active"], ["pending", "Waiting for payment"], ["expired", "Ended"], ["suspended", "Suspended"],
   ["cancelled", "Cancelled"], ["none", "No plan"], ["requested", "Asked to change plan"], ["unmetered", "No minute limit"]];
@@ -27,9 +28,7 @@ export default function Orgs() {
   return (
     <section>
       <Head title="Organizations" sub="Every team on the platform. Open one to change its plan, its rates, its people or its minutes." />
-      <div className="chips">
-        {FILTERS.map(([id, label]) => <button key={id} type="button" className={`chip${status === id ? " on" : ""}`} onClick={() => setParams(id ? { status: id } : {})}>{label}</button>)}
-      </div>
+      <GlideTabs look="chips" kind="choice" label="Which organizations" items={FILTERS} value={status} onChange={(id) => setParams(id ? { status: id } : {})} />
       <div className="card list">
         <div className="list-bar"><input type="search" value={q} placeholder="Search by name, owner or e-mail" aria-label="Search organizations" onChange={(e) => setQ(e.target.value)} />
           <span className="grow" /><span className="muted">{d ? `${d.total.toLocaleString("en-IN")} found` : ""}</span></div>

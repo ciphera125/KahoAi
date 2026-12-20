@@ -6,6 +6,7 @@ import { dayWord } from "../time.js";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
 import { serverView } from "../paginate.js";
 import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useConfirm, useToast } from "../ui.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const TYPES = [["text", "Words"], ["number", "A number"], ["yes_no", "Yes or no"]];
 const METHODS = [["POST", "Send information (POST)"], ["GET", "Just ask (GET)"], ["PUT", "Replace (PUT)"], ["PATCH", "Update (PATCH)"]];
@@ -38,11 +39,9 @@ export default function CustomTools() {
   };
 
   const switcher = (
-    <div className="seg" style={{ marginBottom: "var(--s4)" }}>
-      <button className={view === "tools" ? "on" : ""} onClick={() => setView("tools")}>Your tools</button>
-      <button className={view === "changes" ? "on" : ""} onClick={() => setView("changes")}>Tool log</button>
+    <GlideTabs label="Your tools" style={{ marginBottom: "var(--s4)" }} items={[["tools", "Your tools"], ["changes", "Tool log"]]} value={view} onChange={setView}>
       <Link className="seg-link" to="/tool-calls">What they did on calls <Icon name="chevron" /></Link>
-    </div>
+    </GlideTabs>
   );
   // What the tools did on calls has its own page now, Tool calls; an old link to the History tab goes there.
   if (params.get("tab") === "history") return <Navigate to="/tool-calls" replace />;

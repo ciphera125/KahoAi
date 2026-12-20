@@ -8,6 +8,8 @@ import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import CallContact from "../components/CallContact.jsx";
 import { EmptyState, Info, Icon, initials, Menu, Modal, OutcomePill, Pager, plural, SkeletonRows, useConfirm, useToast } from "../ui.jsx";
+import { Switch } from "../components/motion/Switch.jsx";
+import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -98,11 +100,7 @@ export default function Contacts() {
       </div>
 
       <div className="card list">
-        <div className="tabs-bar" role="tablist" aria-label="Which contacts">
-          {TABS.map((t) => (
-            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab-btn${tab === t.key ? " active" : ""}`} onClick={() => switchTab(t.key)}>{t.label}</button>
-          ))}
-        </div>
+        <GlideTabs label="Which contacts" items={TABS.map((t) => [t.key, t.label])} value={tab} onChange={switchTab} />
 
         <div className="list-bar">
           <span className="list-count">{data ? plural(data.total, "contact") : ""}</span>
@@ -271,7 +269,7 @@ function EditContact({ contact, onClose, onSaved }) {
         </div>
         <div className="toggle-line" style={{ marginBottom: 0 }}>
           <div><b>Do not call</b><div className="hint">No agent will dial this person until this is turned off.</div></div>
-          <label className="switch"><input type="checkbox" checked={dnc} onChange={(e) => setDnc(e.target.checked)} /><span /></label>
+          <Switch label="Do not call" checked={dnc} onChange={(e) => setDnc(e.target.checked)} />
         </div>
         {!isNew && <KnownAbout contact={contact} />}
       </div>
