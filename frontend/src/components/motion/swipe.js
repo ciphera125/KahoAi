@@ -39,9 +39,6 @@ export function useSwipe(count) {
 
   const row = {
     ref: node,
-    "data-swipe": x !== 0 ? "open" : "closed",
-    style: { transform: x ? `translateX(${x}px)` : undefined },
-    className: `mo-swipe${dragging ? " dragging" : ""}`,
     onPointerDown: (e) => { if (e.pointerType !== "mouse" && narrow()) from.current = { x: e.clientX, y: e.clientY, at: at.current, on: false }; },
     onPointerMove: (e) => {
       const f = from.current;
@@ -59,5 +56,5 @@ export function useSwipe(count) {
     onPointerUp: () => { if (from.current?.on) release(); from.current = null; },
     onPointerCancel: () => { if (from.current?.on) release(); from.current = null; },
   };
-  return { row, open: x !== 0, close: () => move(0), width };
+  return { row, x, dragging, open: x !== 0, close: () => move(0) };
 }

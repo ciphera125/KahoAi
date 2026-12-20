@@ -102,14 +102,13 @@
 
 /* rolling figures */
 .mo-odo { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mo-odo > span[aria-hidden] { display: inline-flex; line-height: 1em; }
+.mo-odo > span[aria-hidden] { display: inline-flex; line-height: 1em; white-space: pre; }
 .mo-digit { display: inline-block; height: 1em; overflow: hidden; }
 .mo-reel { display: flex; flex-direction: column; transition: transform .28s var(--ease); }
 .mo-reel i { height: 1em; font-style: normal; }
 
 /* swipe a row (narrow screens) */
 .mo-swipe { position: relative; touch-action: pan-y; }
-.mo-swipe:not(.dragging) { transition: transform .2s var(--ease); }
 .mo-swipe-actions { display: none; }
 @media (max-width: 860px) {
   .mo-swipe-actions { display: flex; position: absolute; top: 0; bottom: 0; left: 100%; padding: 0; border: 0; }
@@ -128,3 +127,15 @@
 
 /* theme wipe: the browser's own cross-fade is off, the circle does the work */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.voice-pick.carousel-pick { display: flex; flex-direction: column; align-items: stretch; }
+.carousel-pick .mo-carousel { width: 100%; }
+.carousel-pick > button { align-self: center; }
+.mo-carousel + .actions { margin-top: var(--s3); }
+
+/* tags that fan out */
+.mo-fan { position: relative; align-items: center; }
+.mo-fan-more { height: 22px; padding: 0 7px; font-size: 11.5px; }
+.mo-fan-out { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: flex; gap: 4px; pointer-events: none; visibility: hidden; transition: visibility 0s .2s; }
+.mo-fan-out .tag { box-shadow: var(--shadow-pop); background-color: var(--surface-2); opacity: 0; transform: translateX(calc(var(--i) * -28px)) scale(.9); transition: transform .2s var(--ease), opacity .15s var(--ease); }
+.mo-fan.open .mo-fan-out { visibility: visible; transition: none; }
+.mo-fan.open .mo-fan-out .tag { opacity: 1; transform: none; }

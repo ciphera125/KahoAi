@@ -10,6 +10,7 @@ import { dateOf, Head, RequestCard, StatusPill, useServerPage } from "../parts.j
 import { TempPassword } from "./People.jsx";
 import { Switch } from "../../../frontend/src/components/motion/Switch.jsx";
 import { GlideTabs } from "../../../frontend/src/components/motion/GlideTabs.jsx";
+import { Odometer } from "../../../frontend/src/components/motion/Odometer.jsx";
 
 const TABS = [["requests", "Requests"], ["plan", "Plan and rates"], ["people", "People"], ["money", "Money"], ["rules", "Call rules"], ["calls", "Recent calls"]];
 const ROLES = ["admin", "manager", "builder", "operator", "viewer"];
@@ -53,9 +54,9 @@ export default function OrgDetail() {
 
       <div className="kpi-grid auto">
         <div className="kpi-tile"><span className="k">Plan</span><span className="v">{sub?.plan_name ?? "None"}</span><StatusPill status={sub?.status} unmetered={sub?.unmetered} /></div>
-        <div className="kpi-tile"><span className="k">Minutes left</span><span className="v">{!sub ? "-" : sub.unmetered ? "No limit" : minutesText(sub.balance_minutes)}</span></div>
-        <div className="kpi-tile"><span className="k">Used, 30 days</span><span className="v">{minutesText(d.counts.minutes_30d)}</span><span className="muted">{d.counts.calls_30d} {d.counts.calls_30d === 1 ? "call" : "calls"}</span></div>
-        <div className="kpi-tile"><span className="k">People</span><span className="v">{d.members.length}</span></div>
+        <div className="kpi-tile"><span className="k">Minutes left</span><span className="v"><Odometer value={!sub ? "-" : sub.unmetered ? "No limit" : minutesText(sub.balance_minutes)} /></span></div>
+        <div className="kpi-tile"><span className="k">Used, 30 days</span><span className="v"><Odometer value={minutesText(d.counts.minutes_30d)} /></span><span className="muted">{d.counts.calls_30d} {d.counts.calls_30d === 1 ? "call" : "calls"}</span></div>
+        <div className="kpi-tile"><span className="k">People</span><span className="v"><Odometer value={d.members.length} /></span></div>
         <div className="kpi-tile"><span className="k">Agents · numbers</span><span className="v">{d.counts.agents} · {d.counts.numbers}</span></div>
         <div className="kpi-tile"><span className="k">Runs until</span><span className="v" style={{ fontSize: 18 }}>{sub?.unmetered ? "No end" : dateOf(sub?.period_end)}</span></div>
       </div>

@@ -10,6 +10,7 @@ import { readTheme, toggleTheme } from "../../frontend/src/theme.js";
 import { useAdmin } from "./auth.jsx";
 import { NAV } from "./nav.js";
 import { crumbs } from "../../frontend/src/nav.js";
+import { themeWipe } from "../../frontend/src/components/motion/themeWipe.js";
 
 /** Where this page sits, read from the admin site's own menu: the same header as the Studio's. */
 function Crumbs() {
@@ -32,7 +33,7 @@ const storage = () => { try { return window.localStorage; } catch { return undef
 function ThemeToggle() {
   const [theme, setTheme] = useState(() => readTheme(storage()));
   const dark = theme === "dark";
-  const toggle = () => setTheme((t) => toggleTheme(t, document.documentElement, storage()));
+  const toggle = (e) => themeWipe(e.currentTarget, () => setTheme((t) => toggleTheme(t, document.documentElement, storage())));
   return <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}><Icon name={dark ? "sun" : "moon"} /></button>;
 }
 

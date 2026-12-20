@@ -9,6 +9,9 @@ import { Odometer } from "./Odometer.jsx";
 import { Decode, scramble } from "./Decode.jsx";
 import { clampPull, settle } from "./swipe.js";
 import { Carousel } from "./Carousel.jsx";
+import { Collapse } from "./Collapse.jsx";
+import { SwipeRow } from "./SwipeRow.jsx";
+import { TagFan } from "./TagFan.jsx";
 
 test("toast queue: errors never time out, and are not pushed out by newer toasts", () => {
   assert.equal(lifetime({ isError: true }), Infinity);
@@ -98,4 +101,23 @@ test("carousel: arrows move the choice and stop at the ends", () => {
   fireEvent.keyDown(first, { key: "ArrowLeft" });
   fireEvent.keyDown(first, { key: "ArrowRight" });
   assert.deepEqual(picked, ["b"]);
+});
+
+test("collapse: draws plain rows and swipeable rows, in a list and in a table", () => {
+  const items = [{ id: 1 }, { id: 2 }];
+  const list = render(<Collapse as={SwipeRow} items={items} keyOf={(i) => i.id} render={(i) => ({ className: "row", actions: [["Delete", () => {}, true]], children: <span>row {i.id}</span> })} />);
+  assert.ok(screen.getByText("row 2"));
+  assert.equal(list.container.querySelectorAll(".row.mo-swipe").length, 2);
+  const table = render(<table><tbody><Collapse as={SwipeRow} items={items} keyOf={(i) => i.id} render={(i) => ({ as: "tr", cell: "td", children: <td>cell {i.id}</td> })} /></tbody></table>);
+  assert.equal(table.container.querySelectorAll("tr").length, 2);
+});
+
+test("tag fan: every tag is named, and a press opens and closes it", () => {
+  const tags = ["VIP", "Lead", "Pune", "Renewal"].map((name) => ({ id: name, name, color: "blue" }));
+  const { container } = render(<TagFan items={tags} />);
+  const more = screen.getByRole("button", { name: "2 more tags: Pune, Renewal" });
+  fireEvent.click(more);
+  assert.ok(container.querySelector(".mo-fan.open"));
+  fireEvent.keyDown(more, { key: "Escape" });
+  assert.ok(container.querySelector(".mo-fan.open") === null);
 });

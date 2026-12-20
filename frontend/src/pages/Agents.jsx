@@ -5,6 +5,8 @@ import { get, post } from "../api.js";
 import { EmptyState, Info, Icon, Modal, plural, usePaged, useToast } from "../ui.jsx";
 import { Handoff, CardsSkeleton } from "../components/motion/Skeleton.jsx";
 import { Magnetic } from "../components/motion/Magnetic.jsx";
+import { Carousel } from "../components/motion/Carousel.jsx";
+import { Decode } from "../components/motion/Decode.jsx";
 
 // What the agent's language setting means on a call (the setting itself is chosen on the agent's Call settings).
 const LANGUAGE_WORDS = { auto: "Follows the caller's language", english: "English", hindi: "Hindi", mix: "Hinglish" };
@@ -24,7 +26,7 @@ export default function Agents() {
         {can(me, "agents.edit") && <div className="head-actions"><Magnetic><button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button></Magnetic></div>}
       </header>
       <Handoff ready={!!agents} skeleton={<CardsSkeleton />}>{() => agents.length === 0 ? (
-        <div className="card"><EmptyState icon="agent" title="Make your first agent"
+        <div className="card"><EmptyState icon="agent" title={<Decode text="Make your first agent" />}
           action={can(me, "agents.edit") ? <button className="primary" onClick={() => setCreating(true)}><Icon name="plus" />New agent</button> : null}>
           An agent is the voice on your calls. Make one for each kind of call, like EMI reminders.</EmptyState></div>
       ) : (
@@ -79,13 +81,10 @@ function NewAgent({ onClose, onCreated }) {
     <Modal title="New agent" onClose={onClose} wide>
       {templates.length > 0 && (
         <div className="field"><label className="f">Start from a ready-made agent</label>
-          <div className="templates">
-            <button type="button" className={`template${template ? "" : " on"}`} onClick={() => setTemplate(null)}><b>Blank</b><span>Write your own prompt.</span></button>
-            {templates.map((t) => (
-              <button type="button" key={t.id} className={`template${template?.id === t.id ? " on" : ""}`}
-                onClick={() => { setTemplate(t); setF((v) => ({ ...v, name: v.name || t.name })); }}><b>{t.name}</b><span>{t.summary}</span></button>
-            ))}
-          </div></div>
+          <Carousel label="Ready-made agents" value={template?.id ?? "blank"}
+            items={[{ value: "blank", title: "Blank", text: "Write your own prompt." }, ...templates.map((t) => ({ value: t.id, title: t.name, text: t.summary }))]}
+            onChange={(id) => { const t = templates.find((x) => x.id === id) ?? null; setTemplate(t); if (t) setF((v) => ({ ...v, name: v.name || t.name })); }} />
+        </div>
       )}
       <div className="field"><label className="f">Name</label><input value={f.name} onChange={set("name")} placeholder="EMI reminder" /></div>
       {!template && <div className="field"><label className="f">Description</label><input value={f.description} onChange={set("description")} placeholder="Reminds borrowers a day before their EMI is due" /></div>}

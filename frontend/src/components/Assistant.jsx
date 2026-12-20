@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api.js";
 import { Icon, useToast } from "../ui.jsx";
 import { ago } from "../ui.jsx";
+import { Decode } from "./motion/Decode.jsx";
 
 const GREETING = "Tell me what you would like your agent to do, in your own words, and I will set it up.";
 const IDEAS = [
@@ -148,7 +149,7 @@ export default function Assistant({ agentId = null, onClose, onApplied, onShow }
               <div className={`kb-card${t.card.undone ? " undone" : ""}`}>
                 <span className="kb-tick"><Icon name={t.card.undone ? "x" : "check"} /></span>
                 <div className="kb-card-body">
-                  <b>{t.card.undone ? "Undone" : KINDS[t.card.kind]}</b>
+                  <b>{t.card.undone ? "Undone" : <Decode text={KINDS[t.card.kind]} />}</b>
                   <span>{t.card.names.join(", ")}</span>
                   {!t.card.undone && <small>Saved as a draft. Publish the agent to make it live.</small>}
                   {!t.card.undone && onShow && <button type="button" className="kb-see" onClick={() => onShow(t.card)}>See it in Tools</button>}

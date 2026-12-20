@@ -5,10 +5,13 @@ import CallDetail from "../components/CallDetail.jsx";
 import { serverView } from "../paginate.js";
 import { dayWord } from "../time.js";
 import { dueState } from "../toolCalls.js";
-import { EmptyState, Icon, Info, Modal, Pager, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Icon, Info, Modal, Pager, useToast } from "../ui.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 import { RowsSkeleton } from "../components/motion/Skeleton.jsx";
 import { SearchExpand } from "../components/motion/SearchExpand.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
+import { SwipeRow } from "../components/motion/SwipeRow.jsx";
 
 // What needs doing first: overdue, then today. The counts come from the server and cover every task.
 const RANGES = [["all", "All"], ["overdue", "Overdue"], ["today", "Today"], ["this_week", "This week"], ["yesterday", "Yesterday"]];
@@ -32,7 +35,7 @@ const dueText = (iso) => `${dayWord(iso)}, ${new Date(iso).toLocaleTimeString("e
 export default function Tasks() {
   const toast = useToast();
   const me = useMe();
-  const [confirm, confirmNode] = useConfirm();
+  const [gone, drop] = useUndoDelete();
   const [data, setData] = useState(null);
   const [range, setRange] = useState("all");
   const [status, setStatus] = useState("pending");
@@ -64,9 +67,8 @@ export default function Tasks() {
     try { await patch(`/api/tasks/${task.id}`, { status: done ? "done" : "pending" }); load(); }
     catch (e) { toast(e.message, true); }
   };
-  const remove = async (task) => {
-    if (!(await confirm({ title: `Delete “${task.title}”?`, text: "This cannot be undone.", ok: "Delete" }))) return;
-    try { await del(`/api/tasks/${task.id}`); toast("Deleted."); load(); } catch (e) { toast(e.message, true); }
+  const remove = (task) => {
+    drop(`task:${task.id}`, "Task deleted.", () => del(`/api/tasks/${task.id}`), load);
   };
   const openCall = async (callId) => {
     try { setOpened(await get(`/api/calls/${encodeURIComponent(callId)}`)); } catch (e) { toast(e.message, true); }
@@ -109,13 +111,12 @@ export default function Tasks() {
         : <EmptyState icon="check" title={range === "overdue" && status === "pending" ? "Nothing is overdue" : range === "today" && status === "pending" ? "Nothing is due today" : "No tasks here"}>
           {range === "overdue" || range === "today" ? "Tasks with a due date show up here when they are due." : "Press “Add a task” to make one, or let an agent make them on calls."}</EmptyState>}</div>}
       {data && data.items.length > 0 && (
-        <div className="card">
+        <div className="card mo-swipe-clip">
           <table className="rows">
             <tbody>
-              {data.items.map((t) => {
+              <Collapse as={SwipeRow} items={data.items.filter((t) => !gone.has(`task:${t.id}`))} keyOf={(t) => t.id} render={(t) => {
                 const [pill, word] = DUE[dueState(t)] ?? [];
-                return (
-                  <tr key={t.id}>
+                return { as: "tr", cell: "td", actions: can(me, "contacts.edit") ? [[t.status === "done" ? "Reopen" : "Done", () => setDone(t, t.status !== "done")], ["Delete", () => remove(t), true]] : [], children: (<>
                     <td style={{ width: 28 }}>
                       <input type="checkbox" aria-label={`Mark ${t.title} done`} checked={t.status === "done"}
                         disabled={!can(me, "contacts.edit")} onChange={(e) => setDone(t, e.target.checked)} />
@@ -134,9 +135,8 @@ export default function Tasks() {
                       {can(me, "contacts.edit") && <><button className="ghost" onClick={() => setEditing(t)}>Edit</button>
                       <button className="ghost" onClick={() => remove(t)} aria-label={`Delete ${t.title}`}><Icon name="trash" /></button></>}
                     </td>
-                  </tr>
-                );
-              })}
+                </>) };
+              }} />
             </tbody>
           </table>
         </div>
@@ -146,7 +146,6 @@ export default function Tasks() {
       {(adding || editing) && <TaskForm task={editing} onClose={() => { setAdding(false); setEditing(null); }}
         onSaved={() => { setAdding(false); setEditing(null); load(); }} />}
       {opened && <CallDetail call={opened} onClose={() => setOpened(null)} />}
-      {confirmNode}
     </section>
   );
 }

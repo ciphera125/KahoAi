@@ -12,6 +12,9 @@ import { Icon, Info, Menu, SaveButton, Spinner, useConfirm, usePaged, useToast }
 import { Switch } from "../components/motion/Switch.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 import { ProgressButton, useJob } from "../components/motion/ProgressButton.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
+import { Carousel } from "../components/motion/Carousel.jsx";
 
 const TOOL_LABELS = {
   end_call: "End the call", capture_lead: "Save details", transfer_to_human: "Transfer to a person", call_webhook: "Your system (webhook)",
@@ -106,9 +109,11 @@ function TestPanel({ agent, check, onChanged }) {
   const run = () => work(async () => {
     try {
       const said = lines.split("\n").map((l) => l.trim()).filter(Boolean);
-      setResult(await post(`/api/agents/${agent.id}/test`, said.length ? { messages: said } : {}));
+      const answer = await post(`/api/agents/${agent.id}/test`, said.length ? { messages: said } : {});
+      const passed = Boolean(answer.passed);
+      setResult(answer);
       onChanged();
-      return true;
+      return passed;
     } catch (e) { toast(e.message, true); return false; }
   });
 
@@ -120,7 +125,7 @@ function TestPanel({ agent, check, onChanged }) {
           <b>Test this agent</b>
           <div className="hint">{TEST_WORDS[standing]} {standing === "failed" || standing === "stale" ? check.test.message : ""}</div>
         </div>
-        <ProgressButton className="ghost" phase={job.phase} busyText="Testing…" doneText="Tested" onClick={run}>{standing === "none" ? "Test this agent" : "Test again"}</ProgressButton>
+        <ProgressButton className="ghost" phase={job.phase} busyText="Testing…" doneText="Passed" onClick={run}>{standing === "none" ? "Test this agent" : "Test again"}</ProgressButton>
       </div>
       <details style={{ marginTop: 6 }}>
         <summary className="hint">Choose what to say to it</summary>
@@ -589,10 +594,9 @@ function SettingsTab({ agent, limits, languages, voices, onChanged }) {
           <span className="hint">For calls we place. Plivo listens to the first few seconds; hanging up avoids talking to a recording. Try it on a real call before relying on it.</span>
         </div>
         <div className="field"><label className="f">Voice</label>
-          <div className="voice-pick">
-            <select value={voice} onChange={(e) => { stopPreview(); setPlaying(false); setVoice(e.target.value); }}>
-              {(voices.length ? voices : [{ value: "meera", label: "Voice 1, a woman" }]).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-            </select>
+          <div className="voice-pick carousel-pick">
+            <Carousel label="Voice" value={voice} onChange={(v) => { stopPreview(); setPlaying(false); setVoice(v); }}
+              items={(voices.length ? voices : [{ value: "meera", label: "Voice 1, a woman" }]).map((v) => ({ value: v.value, title: v.label }))} />
             <button type="button" className="ghost" onClick={hearIt}>{playing ? "Stop" : "Preview"}</button>
           </div>
           <span className="hint">Preview plays a few seconds, at phone quality. The voice you publish is the one callers hear.</span>
@@ -661,7 +665,7 @@ function SettingsTab({ agent, limits, languages, voices, onChanged }) {
 function KnowledgeTab({ agent, onChanged }) {
   const toast = useToast();
   const me = useMe();
-  const [confirm, confirmNode] = useConfirm();
+  const [gone, drop] = useUndoDelete();
   const [docs, setDocs] = useState(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -702,9 +706,9 @@ function KnowledgeTab({ agent, onChanged }) {
     } catch (e) { toast(e.message, true); }
   };
   const cancelEdit = () => { setEditing(null); setTitle(""); setText(""); };
-  const remove = async (d) => {
-    if (!(await confirm({ title: `Remove “${d.title}”?`, text: "The agent will stop answering from it once you publish.", ok: "Remove" }))) return;
-    try { await del(`/api/agents/${agent.id}/knowledge/${d.id}`); if (editing === d.id) cancelEdit(); load(); } catch (e) { toast(e.message, true); }
+  const remove = (d) => {
+    if (editing === d.id) cancelEdit();
+    drop(`doc:${d.id}`, `${d.title} removed. The agent stops using it once you publish.`, () => del(`/api/agents/${agent.id}/knowledge/${d.id}`), load);
   };
 
   return (
@@ -714,15 +718,13 @@ function KnowledgeTab({ agent, onChanged }) {
         <p className="hint">Add a price list, an FAQ or your policies. When a caller asks something, the agent looks it up here and answers only from what you wrote,
           and says it is not sure if the answer is not there. Adding a document switches the lookup on for this agent.</p>
       </div>
-      {docs === null ? <Spinner /> : docs.length > 0 && (
+      {docs === null ? <Spinner /> : docs.some((d) => !gone.has(`doc:${d.id}`)) && (
         <div className="card">
           <table className="rows"><tbody>
-            {docs.map((d) => (
-              <tr key={d.id}><td><b>{d.title}</b><div className="hint">{d.chars.toLocaleString("en-IN")} letters</div></td>
+        <Collapse as="tr" items={docs.filter((d) => !gone.has(`doc:${d.id}`))} keyOf={(d) => d.id} render={(d) => ({ children: (<><td><b>{d.title}</b><div className="hint">{d.chars.toLocaleString("en-IN")} letters</div></td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{editable && <>
                   <button className="ghost" onClick={() => edit(d)} aria-label={`Edit ${d.title}`}><Icon name="pencil" />Edit</button>{" "}
-                  <button className="ghost" onClick={() => remove(d)} aria-label={`Remove ${d.title}`}><Icon name="trash" /></button></>}</td></tr>
-            ))}
+                  <button className="ghost" onClick={() => remove(d)} aria-label={`Remove ${d.title}`}><Icon name="trash" /></button></>}</td></>) })} />
           </tbody></table>
         </div>
       )}
@@ -741,7 +743,6 @@ function KnowledgeTab({ agent, onChanged }) {
           </div>
         </div>
       )}
-      {confirmNode}
     </div>
   );
 }

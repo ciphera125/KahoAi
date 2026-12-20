@@ -9,6 +9,7 @@ import { serverView } from "../paginate.js";
 import { startPolling } from "../poll.js";
 const bellAgain = () => window.dispatchEvent(new Event("kaho:notifications-changed"));
 import { Icon, Pager, Spinner, useConfirm, useToast, whenShort, Info, usePaged } from "../ui.jsx";
+import { Odometer } from "../components/motion/Odometer.jsx";
 
 const KIND_WORDS = { plan: "Plan minutes", topup: "Top-up", usage: "Call", adjust: "Adjustment by Kaho" };
 const PILL = { active: "active", pending: "warn", expired: "failed", suspended: "failed", cancelled: "muted" };
@@ -79,7 +80,7 @@ export default function Billing() {
       <div className={`card balance ${level}`}>
         <div>
           <span className="k">Minutes left</span>
-          <div className="big-number">{o.unmetered ? "No limit" : minutesText(o.minutes_left)}</div>
+          <div className="big-number"><Odometer value={o.unmetered ? "No limit" : minutesText(o.minutes_left)} /></div>
           {!o.unmetered && o.level === "empty" && <p className="hint bad-text">You have no minutes left. New calls are refused until you top up.</p>}
           {!o.unmetered && o.level === "low" && <p className="hint">Running low. Top up so calls do not stop.</p>}
           {usage && (

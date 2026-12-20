@@ -2,21 +2,20 @@ import { useState } from "react";
 import { del, patch, post } from "../api.js";
 import { can, useMe } from "../auth.jsx";
 import { useTags } from "../tags.jsx";
-import { EmptyState, Info, Icon, Menu, Modal, Spinner, useConfirm, usePaged, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Menu, Modal, Spinner, usePaged, useToast } from "../ui.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
 
 export default function Tags() {
   const me = useMe();
-  const toast = useToast();
-  const [confirm, confirmNode] = useConfirm();
   const { tags, reload } = useTags();
   const [editing, setEditing] = useState(null);
-  const [shown, pager] = usePaged(tags ?? []);
+  const [gone, drop] = useUndoDelete();
+  const [shown, pager] = usePaged((tags ?? []).filter((t) => !gone.has(`tag:${t.id}`)));
   if (!tags) return <Spinner />;
 
-  const remove = async (t) => {
-    if (!(await confirm({ title: `Delete "${t.name}"?`, text: "It will be removed from all contacts.", ok: "Delete" }))) return;
-    await del(`/api/tags/${t.id}`).catch((e) => toast(e.message, true));
-    toast("Tag deleted."); reload();
+  const remove = (t) => {
+    drop(`tag:${t.id}`, `Tag ${t.name} deleted.`, () => del(`/api/tags/${t.id}`), reload);
   };
 
   return (
@@ -30,17 +29,14 @@ export default function Tags() {
         {tags.length === 0 && <EmptyState icon="tag" title="No tags yet"
           action={can(me, "contacts.edit") ? <button className="ghost" onClick={() => setEditing({})}><Icon name="plus" />New tag</button> : null}>
           Tags group contacts, so a bulk call or a filter can reach the right people.</EmptyState>}
-        {shown.map((t) => (
-          <div key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,2fr) 100px 56px" }}>
+        <Collapse as="div" items={shown} keyOf={(t) => t.id} render={(t) => ({ className: "row", style: { gridTemplateColumns: "minmax(0,2fr) 100px 56px" }, children: (<>
             <span className="ellip"><span className="tag" style={{ "--tc": `var(--t-${t.color})` }}>{t.name}</span></span>
             <span className="muted">{t.color}</span>
             <div className="row-actions"><Menu items={[can(me, "contacts.edit") && ["Rename", () => setEditing(t)], can(me, "contacts.delete") && ["Delete", () => remove(t), true]]} /></div>
-          </div>
-        ))}
+          </>) })} />
       </div>
       {pager}
       {editing && <EditTag tag={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-      {confirmNode}
     </section>
   );
 }

@@ -12,6 +12,7 @@ import { SETTINGS_TABS } from "../nav.js";
 import { changed } from "../dirty.js";
 import { Switch } from "../components/motion/Switch.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { Odometer } from "../components/motion/Odometer.jsx";
 
 const TABS = SETTINGS_TABS;
 
@@ -89,7 +90,7 @@ function PlanCard() {
     <div className={`card plan-card plan-${String(o.plan_id ?? "").replace(/[^a-z0-9]/g, "")}`} style={{ maxWidth: 680 }}>
       <div className="plan-card-top"><span className="plan-name"><Icon name="star" />{o.plan_name}</span>
         <span className={`pill ${o.status === "active" ? "active" : "warn"}`}>{STATUS_WORDS[o.status] ?? o.status}</span></div>
-      <div className="plan-facts"><div><span className="k">Minutes left</span><b>{left}</b></div>
+      <div className="plan-facts"><div><span className="k">Minutes left</span><b><Odometer value={left} /></b></div>
         <div><span className="k">Calls at once</span><b>{o.simultaneous ?? "-"}</b></div>
         {o.period_end && <div><span className="k">Runs until</span><b>{new Date(o.period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</b></div>}</div>
       <button type="button" className="ghost" onClick={() => navigate("/settings?tab=billing")}>Billing and top-ups</button>

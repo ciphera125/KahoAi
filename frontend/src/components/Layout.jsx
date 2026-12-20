@@ -19,6 +19,8 @@ import { minutesBadge } from "../billing.js";
 import { readTheme, toggleTheme } from "../theme.js";
 import { shrinkPicture } from "../avatar.js";
 import { DropPanel } from "./motion/Menu.jsx";
+import { themeWipe } from "./motion/themeWipe.js";
+import { Odometer } from "./motion/Odometer.jsx";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -224,7 +226,7 @@ function MinutesBadge() {
   return (
     <div className="plan-status">
       <button type="button" className={`minutes-badge ${b.level}`} title={b.title} aria-label={`${b.text} left${s.plan_name && !s.locked ? ` on the ${s.plan_name} plan` : ""}. ${b.title}`} onClick={() => navigate(b.target)}>
-        <Icon name="clock" /><span className="mb-num">{b.text}</span><span className="mb-word"> left</span>
+        <Icon name="clock" /><span className="mb-num"><Odometer value={b.text} /></span><span className="mb-word"> left</span>
         {!s.locked && s.plan_name && <span className="mb-plan">{s.plan_name}</span>}
       </button>
       {b.actionKind === "status" && <span className="pay-status" role="status" title={b.title}><i aria-hidden="true" />{b.action}</span>}
@@ -255,7 +257,7 @@ const storage = () => { try { return window.localStorage; } catch { return undef
 function ThemeToggle() {
   const [theme, setTheme] = useState(() => readTheme(storage()));
   const dark = theme === "dark";
-  const toggle = () => setTheme((t) => toggleTheme(t, document.documentElement, storage()));
+  const toggle = (e) => themeWipe(e.currentTarget, () => setTheme((t) => toggleTheme(t, document.documentElement, storage())));
   return (
     <button type="button" className="icon-btn" title={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle}>

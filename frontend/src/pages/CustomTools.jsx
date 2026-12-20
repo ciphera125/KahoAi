@@ -5,8 +5,10 @@ import { can, useMe } from "../auth.jsx";
 import { dayWord } from "../time.js";
 import Assistant, { AssistantButton } from "../components/Assistant.jsx";
 import { serverView } from "../paginate.js";
-import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useConfirm, useToast } from "../ui.jsx";
+import { EmptyState, Info, Icon, Modal, Pager, Spinner, usePaged, useToast } from "../ui.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
 
 const TYPES = [["text", "Words"], ["number", "A number"], ["yes_no", "Yes or no"]];
 const METHODS = [["POST", "Send information (POST)"], ["GET", "Just ask (GET)"], ["PUT", "Replace (PUT)"], ["PATCH", "Update (PATCH)"]];
@@ -23,19 +25,17 @@ export default function CustomTools() {
   const [view, setView] = useState(params.get("tab") === "changes" ? "changes" : "tools");
   const me = useMe();
   const toast = useToast();
-  const [confirm, confirmNode] = useConfirm();
   const [tools, setTools] = useState(null);
   const [editing, setEditing] = useState(null);
   const [chatting, setChatting] = useState(false);
 
   const load = useCallback(() => get("/api/custom-tools").then(setTools).catch((e) => toast(e.message, true)), [toast]);
   useEffect(() => { load(); }, [load]);
-  const [shown, pager] = usePaged(tools ?? []);
+  const [gone, drop] = useUndoDelete();
+  const [shown, pager] = usePaged((tools ?? []).filter((t) => !gone.has(`tool:${t.id}`)));
 
-  const remove = async (tool) => {
-    if (!(await confirm({ title: `Delete ${tool.label}?`,
-      text: "Any agent using it stops being able to. This cannot be undone.", ok: "Delete tool" }))) return;
-    try { await del(`/api/custom-tools/${tool.id}`); toast("Deleted."); load(); } catch (e) { toast(e.message, true); }
+  const remove = (tool) => {
+    drop(`tool:${tool.id}`, `${tool.label} deleted.`, () => del(`/api/custom-tools/${tool.id}`), load);
   };
 
   const switcher = (
@@ -85,8 +85,7 @@ export default function CustomTools() {
           <div className="row head" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1.6fr) 150px 150px" }}>
             <span>Tool</span><span>When the agent uses it</span><span>Last test</span><span />
           </div>
-          {shown.map((t) => (
-            <div key={t.id} className="row" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1.6fr) 150px 150px" }}>
+        <Collapse as="div" items={shown} keyOf={(t) => t.id} render={(t) => ({ className: "row", style: { gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1.6fr) 150px 150px" }, children: (<>
               <div style={{ minWidth: 0 }}><b className="ellip">{t.label}</b>{t.made_by === "builder" && <span className="made-by" title="Set up for you by Kaho Builder"><Icon name="spark" />Kaho Builder</span>}
                 <div className="muted ellip">{t.inputs.length ? `Collects: ${t.inputs.map((i) => i.label).join(", ")}` : "Collects nothing"}</div></div>
               <span className="ellip muted" title={t.description}>{t.description || "No note yet"}</span>
@@ -96,8 +95,7 @@ export default function CustomTools() {
               <span className="row-buttons">{can(me, "tools.custom") && <>
                 <button className="ghost" onClick={() => setEditing(t)}>Edit</button>
                 <button className="ghost" onClick={() => remove(t)} aria-label={`Delete ${t.label}`}><Icon name="trash" /></button></>}</span>
-            </div>
-          ))}
+            </>) })} />
         </div>
       )}
       {tools?.length > 0 && pager}
@@ -105,7 +103,6 @@ export default function CustomTools() {
       {chatting && <Assistant onClose={() => setChatting(false)} onApplied={() => load()} onShow={(card) => { setChatting(false); if (card?.agent_id) navigate(`/agents/${card.agent_id}?tab=tools&show=${encodeURIComponent((card.keys ?? []).join(","))}`); }} />}
       {editing && <ToolForm tool={editing} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); load(); }} />}
-      {confirmNode}
     </section>
   );
 }

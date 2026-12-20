@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { get } from "../api.js";
 import { EmptyState, Spinner, useToast, usePaged } from "../ui.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
+import { Odometer } from "../components/motion/Odometer.jsx";
 
 const RANGES = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]];
 const n = (v) => Number(v ?? 0).toLocaleString("en-IN");
@@ -27,7 +28,7 @@ export default function Usage() {
           <div className="kpis" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
             {[["Minutes used", n(d.total.minutes)], ["Calls with talk time", n(d.total.calls)],
               ["Average call", `${d.total.calls ? Math.round(d.total.seconds / d.total.calls) : 0}s`]].map(([k, v]) => (
-              <div className="kpi" key={k}><span className="k">{k}</span><span className="v">{v}</span></div>))}
+              <div className="kpi" key={k}><span className="k">{k}</span><span className="v"><Odometer value={v} /></span></div>))}
           </div>
           {d.total.calls === 0 ? <div className="card"><EmptyState compact icon="clock" title="No talk time in this period">Minutes appear here once calls are answered.</EmptyState></div> : (
             <>

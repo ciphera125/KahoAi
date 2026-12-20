@@ -2,23 +2,24 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { del, get, patch, post } from "../api.js";
 import { can, useMe } from "../auth.jsx";
-import { EmptyState, Info, Icon, Menu, Modal, Spinner, useConfirm, usePaged, useToast, whenShort, SaveButton } from "../ui.jsx";
+import { EmptyState, Info, Icon, Menu, Modal, Spinner, usePaged, useToast, whenShort, SaveButton } from "../ui.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
 
 export default function Prompts() {
   const me = useMe();
   const toast = useToast();
   const navigate = useNavigate();
-  const [confirm, confirmNode] = useConfirm();
   const [prompts, setPrompts] = useState(null);
   const [editing, setEditing] = useState(null);
   const load = () => get("/api/prompts").then(setPrompts).catch((e) => toast(e.message, true));
   useEffect(() => { load(); }, []);
-  const [shown, pager] = usePaged(prompts ?? []);
+  const [gone, drop] = useUndoDelete();
+  const [shown, pager] = usePaged((prompts ?? []).filter((p) => !gone.has(`prompt:${p.id}`)));
   if (!prompts) return <Spinner />;
 
-  const remove = async (p) => {
-    if (!(await confirm({ title: `Delete ${p.name}?`, text: "It and its versions are removed.", ok: "Delete" }))) return;
-    await del(`/api/prompts/${p.id}`); toast("Prompt deleted."); load();
+  const remove = (p) => {
+    drop(`prompt:${p.id}`, `${p.name} deleted.`, () => del(`/api/prompts/${p.id}`), load);
   };
   return (
     <section>
@@ -29,8 +30,7 @@ export default function Prompts() {
       <div className="card list">
         <div className="row head" style={{ gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr) 80px 110px 56px" }}><span>Prompt</span><span>Agent</span><span>Versions</span><span>Last edited</span><span /></div>
         {prompts.length === 0 && <EmptyState icon="prompt" title="No prompts yet">An agent's prompt is its written brief. Each agent you make starts one.</EmptyState>}
-        {shown.map((p) => (
-          <div key={p.id} className="row" style={{ gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr) 80px 110px 56px" }}>
+        <Collapse as="div" items={shown} keyOf={(p) => p.id} render={(p) => ({ className: "row", style: { gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr) 80px 110px 56px" }, children: (<>
             <div style={{ minWidth: 0 }}>
               <button type="button" className="link ellip" onClick={() => (p.agent_id ? navigate(`/agents/${p.agent_id}`) : setEditing(p))}>{p.name}</button>
               <div className="muted ellip">{p.prompt.split("\n")[0]}</div>
@@ -39,12 +39,10 @@ export default function Prompts() {
             <span className="num">{p.version_count}</span>
             <span className="muted">{whenShort(p.updated_at)}</span>
             <div className="row-actions"><Menu items={[can(me, "agents.edit") && ["Edit", () => setEditing(p)], can(me, "agents.delete") && ["Delete", () => remove(p), true]]} /></div>
-          </div>
-        ))}
+          </>) })} />
       </div>
       {pager}
       {editing && <EditPrompt prompt={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-      {confirmNode}
     </section>
   );
 }

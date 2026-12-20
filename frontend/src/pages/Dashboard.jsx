@@ -8,6 +8,7 @@ import { dayWord } from "../time.js";
 import { EmptyState, fmtDur, Icon, OutcomePill, plural, SkeletonRows, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 import { Handoff, TilesSkeleton } from "../components/motion/Skeleton.jsx";
+import { Odometer } from "../components/motion/Odometer.jsx";
 
 export default function Dashboard() {
   const toast = useToast();
@@ -71,7 +72,7 @@ export default function Dashboard() {
             const body = (
               <>
                 <span className="k"><span>{tile.label}</span><Icon name={TILE_ICON[tile.key] ?? "dash"} /></span>
-                <span className={`v${tile.tone && tile.tone !== "ok" ? ` tone-${tile.tone}` : ""}`}>{tile.value}</span>
+                <span className={`v${tile.tone && tile.tone !== "ok" ? ` tone-${tile.tone}` : ""}`}><Odometer value={tile.value} /></span>
                 <span className="kpi-sub">{tile.sub}</span>
                 {tile.pct != null && <div className="meter" aria-hidden="true"><i style={{ width: `${Math.min(100, tile.pct)}%` }} /></div>}
               </>

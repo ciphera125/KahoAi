@@ -10,6 +10,7 @@ import { parseCallList } from "../csv.js";
 import { EmptyState, Info, Icon, Modal, OutcomePill, plural, Spinner, useConfirm, usePaged, useToast, whenShort } from "../ui.jsx";
 import { startPolling } from "../poll.js";
 import { ProgressButton, useJob } from "../components/motion/ProgressButton.jsx";
+import { Odometer } from "../components/motion/Odometer.jsx";
 
 const STATUS_LABEL = { running: "Running", paused: "Paused", done: "Finished", cancelled: "Cancelled" };
 const ITEM_LABEL = { queued: "Waiting", dialling: "Dialling", calling: "On a call", done: "Done", skipped: "Skipped", failed: "Failed" };
@@ -229,7 +230,7 @@ function RunDetail({ id }) {
       {run.waiting && <div className="banner"><Icon name="clock" /><span>{run.waiting}</span></div>}
       <div className="kpis bulk-kpis">
         {[["Progress", `${progress(c)}%`], ["On a call", c.calling], ["Picked up", c.answered], ["Waiting", c.queued], ["Skipped", c.skipped], ["Failed", c.failed]].map(([k, v]) => (
-          <div key={k} className="kpi"><span className="k">{k}</span><span className="v">{v}</span></div>
+          <div key={k} className="kpi"><span className="k">{k}</span><span className="v"><Odometer value={v} /></span></div>
         ))}
       </div>
       <div className="meter big"><i style={{ width: `${progress(c)}%` }} /></div>

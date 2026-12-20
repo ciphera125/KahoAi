@@ -6,9 +6,10 @@ import { minutesText, rupees } from "../../../frontend/src/billing.js";
 import { startPolling } from "../../../frontend/src/poll.js";
 import { Spinner, useToast, whenShort } from "../../../frontend/src/ui.jsx";
 import { Head, n, RequestCard } from "../parts.jsx";
+import { Odometer } from "../../../frontend/src/components/motion/Odometer.jsx";
 
 function Kpi({ label, value, sub }) {
-  return <div className="kpi-tile"><span className="k">{label}</span><span className="v">{value}</span>{sub && <span className="muted">{sub}</span>}</div>;
+  return <div className="kpi-tile"><span className="k">{label}</span><span className="v"><Odometer value={value} /></span>{sub && <span className="muted">{sub}</span>}</div>;
 }
 
 export default function Overview() {

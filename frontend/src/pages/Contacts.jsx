@@ -12,6 +12,11 @@ import { Switch } from "../components/motion/Switch.jsx";
 import { GlideTabs } from "../components/motion/GlideTabs.jsx";
 import { Handoff, RowsSkeleton } from "../components/motion/Skeleton.jsx";
 import { SearchExpand } from "../components/motion/SearchExpand.jsx";
+import { useUndoDelete } from "../components/motion/useUndoDelete.js";
+import { Collapse } from "../components/motion/Collapse.jsx";
+import { SwipeRow } from "../components/motion/SwipeRow.jsx";
+import { Decode } from "../components/motion/Decode.jsx";
+import { TagFan } from "../components/motion/TagFan.jsx";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -26,6 +31,7 @@ export default function Contacts() {
   const me = useMe();
   const toast = useToast();
   const [confirm, confirmNode] = useConfirm();
+  const [gone, drop] = useUndoDelete();
   const [data, setData] = useState(null);
   const { tags, reload: reloadTags } = useTags();
   const [page, setPage] = useState(1);
@@ -65,9 +71,9 @@ export default function Contacts() {
     try { await patch(`/api/contacts/${c.id}`, { consent: v }); toast(`Consent set to ${v}.`); load(); }
     catch (e) { toast(e.message, true); }
   };
-  const remove = async (c) => {
-    if (!(await confirm({ title: `Delete ${c.name}?`, text: "Their numbers and tags go with them. Call history is kept.", ok: "Delete" }))) return;
-    await del(`/api/contacts/${c.id}`); toast("Contact deleted."); load();
+  const remove = (c) => {
+    setSelected((have) => { const next = new Set(have); next.delete(c.id); return next; });
+    drop(`contact:${c.id}`, `${c.name} deleted.`, () => del(`/api/contacts/${c.id}`), load);
   };
   const bulkAction = async (action) => {
     if (!selected.size) return toast("Select contacts first.", true);
@@ -102,7 +108,7 @@ export default function Contacts() {
         <span>Outbound calls require the person's consent under India's TRAI/DND rules. Mark contacts as Consented before calling them.</span>
       </div>
 
-      <div className="card list">
+      <div className="card list mo-swipe-clip">
         <GlideTabs label="Which contacts" items={TABS.map((t) => [t.key, t.label])} value={tab} onChange={switchTab} />
 
         <div className="list-bar">
@@ -130,24 +136,26 @@ export default function Contacts() {
             {tab === "given" ? "Mark a contact Consented from its menu once they have agreed to be called." : "Contacts you mark Do not call, or who refused, are listed here."}
           </EmptyState>
         ) : (
-          <EmptyState icon="contacts" title="Build your contact list"
+          <EmptyState icon="contacts" title={<Decode text="Build your contact list" />}
             action={can(me, "contacts.edit") ? <button className="primary" onClick={() => setEditing({})}><Icon name="plus" />Add contact</button> : null}
             secondary={can(me, "calls.bulk") ? <Link className="btn ghost" to="/bulk"><Icon name="upload" />Bulk call from a file</Link> : null}>
             Add contacts to start conversations with your voice agents.
           </EmptyState>
         ))}
-        {data.contacts.map((c) => {
+        <Collapse as={SwipeRow} items={data.contacts.filter((c) => !gone.has(`contact:${c.id}`))} keyOf={(c) => c.id} render={(c) => {
           const first = c.numbers[0];
           const lc = c.last_call;
           const consentBadge = c.consent === "given" ? "ok" : c.consent === "refused" ? "bad" : "";
-          return (
-            <div key={c.id} className="row" style={{ gridTemplateColumns: COLS }}>
+          return { className: "row", style: { gridTemplateColumns: COLS }, actions: [
+            can(me, "calls.place") && first && !c.dnc && c.consent !== "refused" && ["Call", () => setCalling(c)],
+            isAdmin(me) && ["Delete", () => remove(c), true],
+          ].filter(Boolean), children: (<>
               <span><input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleOne(c.id)} aria-label={`Select ${c.name}`} /></span>
               <div className="who"><div className="avatar">{initials(c.name)}</div>
                 <div style={{ minWidth: 0 }}><button type="button" className="link ellip" onClick={() => setEditing(c)}>{c.name}</button>{c.dnc ? <span className="pill dnc" style={{ height: 20, fontSize: 11, marginTop: 4 }}>Do not call</span> : <div className="muted">{c.call_count ? plural(c.call_count, "call") : "Not called yet"}</div>}</div>
               </div>
               <div className="num ellip">{first ? first.number : <span className="muted">No number</span>}{c.numbers.length > 1 && <span className="muted">  +{c.numbers.length - 1}</span>}</div>
-              <div className="tags">{(c.tags || []).map((id) => { const t = tagById(id); return t ? <span key={id} className="tag" style={{ "--tc": `var(--t-${t.color})` }}>{t.name}</span> : null; })}</div>
+              <TagFan items={(c.tags || []).map(tagById).filter(Boolean)} />
               <span><span className={`pill ${consentBadge || "muted"}`}>{CONSENT_WORD[c.consent] ?? "Pending"}</span></span>
               <div style={{ minWidth: 0 }}>{lc ? <div className="last-call"><OutcomePill status={lc.status} /><span className="muted">{dayWord(lc.started_at)}</span></div> : <span className="muted">Not called yet</span>}</div>
               <div>
@@ -166,9 +174,8 @@ export default function Contacts() {
                   isAdmin(me) && ["Delete", () => remove(c), true],
                 ].filter(Boolean)} />
               </div>
-            </div>
-          );
-        })}
+          </>) };
+        }} />
         </>)}</Handoff>
         {data && <Pager view={serverView({ page, total: data.total, size: perPage })} size={perPage}
           onPage={setPage} onSize={(n) => { setPerPage(n); setPage(1); }} />}
