@@ -12,26 +12,17 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
-Last updated: 2026-12-20, late. **On `dev` only, waiting for the owner's approval to merge: readable Storage names.** Folders are
-the organization's name (`organizations.folder_name`, migration 039), call files are `date time - caller`, and ids inside
-spreadsheets are written as names. API tests 1190 passed. Once live, files already stored are moved with
-`node src/renameStoredFiles.js` (lists only), then `--apply`, inside the backend container, only with the owner's yes.
+Last updated: 2026-12-20, 22:50 IST. **Read first: what is live and what is open.**
 
-Last updated: 2026-12-20, evening. **Read first: what is live and what is open.**
-
-- **Live:** `origin/main` and the server are on `23daf07`, which includes the phone-slot release with its safety net, the proxy
-  refresh in `deploy/autodeploy.sh`, and the Studio/admin motion work (pushed at 20:15 IST).
-- **Also published:** `b5a9c0a` (Storage: unchanged record files are not uploaded again).
-- **Asked for, not started:** name Storage folders and files after the organization or person instead of internal ids.
-  Needs the owner's answers first (database change, caller names in file names, moving existing files).
+- **Live:** `origin/main`, `origin/dev` and the server are on `a67b49b`; CI run 132 passed, and `backend` and `voice` were healthy after the deploy.
+- **Live since today:** the phone-slot release, the proxy refresh in `deploy/autodeploy.sh`, motion Part 1 wiring and Part 2 (Studio and admin),
+  confirm-before-delete for tools and documents a published agent uses, carousel arrows, and two Storage changes (unchanged record files are not
+  uploaded again; folders and files are named for the organization and the person, migration 039).
+- **Not done, needs the owner's yes:** moving files already in Storage to the new names. In the backend container: `node src/renameStoredFiles.js`
+  (lists only), then `--apply`. This session did not run it or check whether anyone else has.
+- **Not checked:** the new Storage names on a real call or in the real bucket; the motion work on a real phone, trackpad, screen reader, Safari or
+  Firefox.
 - Open security and server items are kept privately in `~/.kaho/`, not in this public repo.
-
-Last updated: 2026-12-20. **The next piece of
-work asked for is motion "Part 2" (section 6): plan first, nothing built yet.**
-
-- **Git:** `origin/main` == `origin/dev` == `acb0ae1`; this handoff is committed on local `dev` only. CI, the server's pull and the live sites were
-  not checked.
-- **Motion Part 1 wiring and Part 2 are on `main` (`23daf07`, pushed 2026-12-20); CI passed and the live Studio has the new code. ** Browser-checked on local Studio and admin the same day, with reduced motion and 1,200 contacts; not yet tried on a real phone, trackpad or screen reader. Section 6's "nothing built" is out of date.
 
 Previous header follows.
 
@@ -935,6 +926,11 @@ still open, section 6).
 
 Never claim any of these works until a real call shows it.
 
+**Added 2026-12-20, live**
+- Storage folders and files named for the organization and the person: API tests only (1190 passed, as recorded when it was built).
+- Motion Part 2 was browser-checked on the local Studio and admin only (reduced motion, 1,200 contacts). Admin saves and hold-to-confirm were not
+  clicked through.
+
 **Added 2026-12-14, live on the sites, not clicked through in a browser by Claude**
 - Admin screens: What people do, plan and top-up approval on an organization's Requests tab, password setting, the Studio/Admin account tabs.
 - Studio: the tour that points at menu items, the plan cards' highlight, "Billing and top-ups" opening Billing.
@@ -1075,7 +1071,10 @@ Never claim any of these works until a real call shows it.
 
 ## 6. Open work, in the owner's order
 
-**NEXT, asked 2026-12-20: micro-interactions Part 2 (10 effects, Studio and admin). Plan first; nothing built.**
+**DONE and live 2026-12-20: micro-interactions Part 2.** Drag lift was skipped. What is left is the hand testing listed in the newest header.
+The original request is kept below for reference.
+
+Asked 2026-12-20: micro-interactions Part 2 (10 effects, Studio and admin).
 Reusable components on top of `frontend/src/components/motion/`, reusing its timing and spring tokens; do not duplicate Part 1.
 
 The effects and where the owner wants them:
@@ -3086,3 +3085,10 @@ rule with the first add still unchecked.** Nothing in this session has been hear
 - **Motion Part 1:** shared components and tests (`d38e3c4`), not yet used on any page.
 - **Tests as the audit report records them (not re-run for this handoff):** API 1179 (34 skipped), Studio 197, admin 13, voice 1239, website 84.
 - **Handoff updated** and motion Part 2 recorded as the next task. No code changed by this step.
+
+## Session 2026-12-20 (night): motion Part 2 and Storage names published
+
+- **Motion Part 2** built and published (`23daf07`). A delete that is still in its Undo window is sent if the page is reloaded or closed; after a
+  crash or while offline it is not sent and the item comes back.
+- **Storage:** `62cc6e7` (no re-upload of unchanged record files), then `abad6de` (readable folder and file names, migration 039).
+- **Checked:** CI run 132 passed; the server reported `a67b49b` with `backend` and `voice` healthy at 22:50 IST.
