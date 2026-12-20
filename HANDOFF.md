@@ -12,6 +12,11 @@ verify a specific claim against the repo before relying on it, especially the
   `git log` and `git status` against section 2, and reports what is done, what is
   open, and what it would do next, before touching anything.
 
+Last updated: 2026-12-20, late. **On `dev` only, waiting for the owner's approval to merge: readable Storage names.** Folders are
+the organization's name (`organizations.folder_name`, migration 039), call files are `date time - caller`, and ids inside
+spreadsheets are written as names. API tests 1190 passed. Once live, files already stored are moved with
+`node src/renameStoredFiles.js` (lists only), then `--apply`, inside the backend container, only with the owner's yes.
+
 Last updated: 2026-12-20, evening. **Read first: what is live and what is open.**
 
 - **Live:** `origin/main` and the server are on `23daf07`, which includes the phone-slot release with its safety net, the proxy
