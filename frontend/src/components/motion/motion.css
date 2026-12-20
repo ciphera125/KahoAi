@@ -81,3 +81,4 @@
 /* tab rows that sit inside something else */
 .list > .seg { padding: 0 var(--s5); margin-bottom: 0; }
 .prompt-picks .chips { margin-bottom: var(--s4); }
+.org-menu.mo-panel.start { left: -46px; }

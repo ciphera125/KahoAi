@@ -18,6 +18,7 @@ import { startPolling } from "../poll.js";
 import { minutesBadge } from "../billing.js";
 import { readTheme, toggleTheme } from "../theme.js";
 import { shrinkPicture } from "../avatar.js";
+import { DropPanel } from "./motion/Menu.jsx";
 
 const RAIL_KEY = "kaho.rail.open";
 const readRail = () => { try { return localStorage.getItem(RAIL_KEY) === "1"; } catch { return false; } };
@@ -167,8 +168,7 @@ export function OrgSwitcher() {
       <button type="button" className="org-name" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} title="Switch organization">
         <span className="ellip">{me.org_name}</span><Icon name="updown" />
       </button>
-      {open && (
-        <div className="menu org-menu" role="menu">
+      <DropPanel open={open} align="start" className="menu org-menu" role="menu">
           <div className="menu-label">Your organizations</div>
           {orgs.map((o) => (
             <button type="button" key={o.id} role="menuitemradio" aria-checked={o.current} onClick={() => switchTo(o)}>
@@ -179,8 +179,7 @@ export function OrgSwitcher() {
           <div className="menu-sep" />
           <button type="button" onClick={() => { setForm("create"); setText(""); setOpen(false); }}><span className="org-row"><Icon name="plus" />New organization</span></button>
           <button type="button" onClick={() => { setForm("join"); setText(""); setOpen(false); }}><span className="org-row"><Icon name="team" />Join with an invite code</span></button>
-        </div>
-      )}
+      </DropPanel>
       {form && (
         <Modal title={form === "create" ? "New organization" : "Join an organization"} onClose={() => setForm(null)}>
           <p className="sub" style={{ marginBottom: "var(--s4)" }}>{form === "create"
@@ -341,8 +340,7 @@ function Bell() {
         <Icon name="bell" />
         {unread > 0 && <span className="bell-count">{unread > 9 ? "9+" : unread}</span>}
       </button>
-      {open && (
-        <div className="menu notif-panel" ref={panel} onClick={(e) => e.stopPropagation()}>
+      <DropPanel open={open} className="menu notif-panel" panelRef={panel}>
           <div className="notif-head">
             <div><b>Notifications</b><div className="muted">{unread > 0 ? `${unread} new` : "You are all caught up"}</div></div>
             {unread > 0 && <button type="button" className="ghost small-btn notif-mark" onClick={markRead}><Icon name="check" />Mark all as read</button>}
@@ -365,8 +363,7 @@ function Bell() {
             {loading && <span className="muted">Loading…</span>}
             {!next && !loading && rows.length > 0 && <span className="muted">That is everything.</span>}
           </div>
-        </div>
-      )}
+      </DropPanel>
     </div>
   );
 }

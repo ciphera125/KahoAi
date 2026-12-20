@@ -6,6 +6,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion } from "motion/react";
 import { pageNumbers, paginate, SIZES } from "./paginate.js";
 import { avatarKind } from "./avatar.js";
+import { ActionMenu } from "./components/motion/Menu.jsx";
 
 /* ---------- icons (same set as the original Studio) ---------- */
 const PATHS = {
@@ -134,54 +135,20 @@ export function ToastProvider({ children }) {
 
 /* ---------- dropdown menu (the triple-dot) ---------- */
 export function Menu({ items }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef();
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [open]);
   return (
-    <div className="menu-wrap" ref={ref}>
-      <button type="button" className="icon-btn more-btn" title="More" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}>
-        <Icon name="dots" />
-      </button>
-      {open && (
-        <div className="menu" onClick={(e) => e.stopPropagation()}>
-          {items.filter(Boolean).map(([label, fn, bad], i) => (
-            <button key={i} type="button" className={bad ? "bad" : ""} onClick={() => { setOpen(false); fn(); }}>{label}</button>
-          ))}
-        </div>
-      )}
-    </div>
+    <ActionMenu items={items}>
+      {(trigger) => <button type="button" className="icon-btn more-btn" title="More" aria-label="More" {...trigger}><Icon name="dots" /></button>}
+    </ActionMenu>
   );
 }
 
 /** A primary-button dropdown (same panel as Menu, a labeled trigger instead
  * of the triple-dot), for "+ Add X" buttons that need to offer a choice. */
 export function DropdownButton({ label, icon, items }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef();
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [open]);
   return (
-    <div className="menu-wrap" ref={ref}>
-      <button type="button" className="primary" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}>
-        {icon && <Icon name={icon} />}{label}
-      </button>
-      {open && (
-        <div className="menu" onClick={(e) => e.stopPropagation()}>
-          {items.filter(Boolean).map(([itemLabel, fn, bad], i) => (
-            <button key={i} type="button" className={bad ? "bad" : ""} onClick={() => { setOpen(false); fn(); }}>{itemLabel}</button>
-          ))}
-        </div>
-      )}
-    </div>
+    <ActionMenu items={items}>
+      {(trigger) => <button type="button" className="primary" {...trigger}>{icon && <Icon name={icon} />}{label}</button>}
+    </ActionMenu>
   );
 }
 
