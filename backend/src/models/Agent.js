@@ -278,7 +278,7 @@ function draftChanged(a) {
 const versionShape = (v, liveId) => (v ? {
   id: v.id, number: v.number, name: v.name, note: v.note ?? "", overrides: v.overrides ?? [],
   published_by_name: v.published_by_name ?? "", live: v.id === liveId,
-  published_at: new Date(v.published_at).toISOString(),
+  published_at: new Date(v.published_at).toISOString(), tools: v.tools,
 } : null);
 
 const shape = (a) => ({ id: a.id, name: a.name, description: a.description, active_prompt_id: a.active_prompt_id,

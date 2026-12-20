@@ -173,3 +173,14 @@ describe("a call keeps the version it started with", () => {
     expect((await live(a.id)).version).toBe(2);
   });
 });
+
+describe("the agent list says which tools callers have now", () => {
+  it("gives the published version's tools, not the draft's", async () => {
+    const b = await owner();
+    const a = (await newAgent(b)).body;
+    await b.patch(`/api/agents/${a.id}`).send({ tools: ["end_call"] });
+    const [listed] = (await b.get("/api/agents")).body;
+    expect(listed.tools).toEqual(["end_call"]);
+    expect(listed.live_version.tools).toEqual(["end_call", "capture_lead"]);
+  });
+});
