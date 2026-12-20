@@ -128,9 +128,12 @@
 /* theme wipe: the browser's own cross-fade is off, the circle does the work */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .voice-pick.carousel-pick { display: flex; flex-direction: column; align-items: stretch; }
-.carousel-pick .mo-carousel { width: 100%; }
+.mo-carousel-box { display: flex; align-items: center; gap: var(--s2); }
+.mo-carousel-box .mo-carousel { flex: 1; min-width: 0; }
+.mo-arrow { flex: none; }
+.mo-prev svg { transform: rotate(180deg); }
 .carousel-pick > button { align-self: center; }
-.mo-carousel + .actions { margin-top: var(--s3); }
+.mo-carousel-box + .actions { margin-top: var(--s3); }
 
 /* tags that fan out */
 .mo-fan { position: relative; align-items: center; }

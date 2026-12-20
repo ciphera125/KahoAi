@@ -1,6 +1,7 @@
 import { act, fireEvent, media, render, screen } from "../../../test/dom.mjs";
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { useState } from "react";
 import { lifetime, MAX_TOASTS, PLAIN_MS, push, UNDO_MS } from "./toastQueue.js";
 import * as store from "./undoStore.js";
 import { ToastProvider, useToast } from "./Toasts.jsx";
@@ -120,4 +121,29 @@ test("tag fan: every tag is named, and a press opens and closes it", () => {
   assert.ok(container.querySelector(".mo-fan.open"));
   fireEvent.keyDown(more, { key: "Escape" });
   assert.ok(container.querySelector(".mo-fan.open") === null);
+});
+
+test("carousel: previous and next buttons move the choice, stop at the ends and keep the keyboard", () => {
+  const items = ["A", "B", "C"].map((t) => ({ value: t, title: t }));
+  function Held() {
+    const [value, setValue] = useState("A");
+    return <Carousel label="Voice" value={value} onChange={setValue} items={items} />;
+  }
+  render(<Held />);
+  const prev = screen.getByRole("button", { name: "Previous voice" });
+  const next = screen.getByRole("button", { name: "Next voice" });
+  const chosen = () => screen.getByRole("radio", { checked: true }).textContent;
+  assert.ok(prev.disabled && !next.disabled);
+  next.focus();
+  fireEvent.click(next);
+  assert.equal(chosen(), "B");
+  assert.ok(!prev.disabled);
+  fireEvent.click(next);
+  assert.equal(chosen(), "C");
+  assert.ok(next.disabled);
+  assert.ok(document.activeElement === prev); // a disabled button cannot keep focus
+  fireEvent.click(prev);
+  fireEvent.click(prev);
+  assert.equal(chosen(), "A");
+  assert.ok(prev.disabled && document.activeElement === next);
 });
