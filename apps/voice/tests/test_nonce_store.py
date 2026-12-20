@@ -30,3 +30,22 @@ def test_the_store_never_exceeds_its_cap_and_evicts_the_oldest():
     assert len(s) == 3
     assert s.claim("n4") is False  # newest still remembered
     assert s.claim("n0") is True   # oldest was evicted
+
+
+def test_a_used_nonce_is_still_refused_after_a_restart(tmp_path):
+    path = tmp_path / "nonces"
+    first, _ = store(ttl=600, cap=100, path=path)
+    assert first.claim("n1")
+    again, _ = store(ttl=600, cap=100, path=path)
+    assert again.claim("n1") is False
+    assert again.claim("n2") is True
+
+
+def test_an_unusable_file_never_stops_a_call(tmp_path):
+    s, _ = store(ttl=600, cap=100, path=tmp_path)  # a directory: cannot be read or written
+    assert s.claim("n1") is True
+    assert s.claim("n1") is False
+
+
+def test_the_server_remembers_nonces_for_a_day():
+    assert server.NONCE_TTL_SECS == 24 * 3600

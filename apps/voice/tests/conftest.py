@@ -1,4 +1,9 @@
+import os
+
 import pytest
+
+# The server makes its used-webhook store as it is imported: in memory for tests.
+os.environ["WEBHOOK_NONCE_FILE"] = ""
 
 
 @pytest.fixture(autouse=True)

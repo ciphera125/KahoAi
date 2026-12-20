@@ -29,6 +29,7 @@ import sys
 import time
 from contextlib import asynccontextmanager
 from html import escape
+from pathlib import Path
 from urllib.parse import parse_qs, quote
 
 import agents_store
@@ -423,18 +424,56 @@ def verify_signatures() -> bool:
     return (env("PLIVO_VERIFY_SIGNATURE") or "true").strip().lower() != "false"
 
 
+NONCE_TTL_SECS = 24 * 3600
+
+
 class NonceStore:
     """Nonces of webhooks already accepted. Plivo's signature binds the request to
     one nonce, but nothing else stops a captured request being sent again, so each
     nonce is good once. Bounded in time (ttl) and space (cap, oldest dropped), so
-    a flood of requests cannot grow it without limit."""
+    a flood of requests cannot grow it without limit. With a `path`, they are
+    also kept in that file, so a restart does not forget them. A file that cannot
+    be used is logged and ignored: it must never stop a call."""
 
-    def __init__(self, ttl: float = 600.0, cap: int = 20_000, clock=time.monotonic) -> None:
+    def __init__(self, ttl: float = 600.0, cap: int = 20_000, clock=time.time, path=None) -> None:
         self._ttl, self._cap, self._clock = ttl, cap, clock
         self._seen: dict[str, float] = {}  # insertion order is age order
+        self._path = Path(path) if path else None
+        self._lines = 0
+        self._load()
 
     def __len__(self) -> int:
         return len(self._seen)
+
+    def _load(self) -> None:
+        if not (self._path and self._path.is_file()):
+            return
+        try:
+            for line in self._path.read_text(encoding="utf-8").splitlines():
+                self._lines += 1
+                try:
+                    at, nonce = json.loads(line)
+                except (ValueError, TypeError):
+                    continue  # a line cut short by a crash
+                self._seen[nonce] = float(at)
+        except OSError as e:
+            logger.warning(f"Could not read the used-webhook file: {type(e).__name__}")
+
+    def _save(self, nonce: str, now: float) -> None:
+        if not self._path:
+            return
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            if self._lines > 2 * self._cap:  # rewrite with only what is still remembered
+                kept = "".join(json.dumps([at, n]) + "\n" for n, at in self._seen.items())
+                self._path.write_text(kept, encoding="utf-8")
+                self._lines = len(self._seen)
+                return
+            with self._path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps([now, nonce]) + "\n")
+            self._lines += 1
+        except OSError as e:
+            logger.warning(f"Could not write the used-webhook file: {type(e).__name__}")
 
     def claim(self, nonce: str) -> bool:
         """True the first time a nonce is seen, False on a replay."""
@@ -449,10 +488,14 @@ class NonceStore:
         self._seen[nonce] = now
         while len(self._seen) > self._cap:
             del self._seen[next(iter(self._seen))]
+        self._save(nonce, now)
         return True
 
 
-_nonces = NonceStore()
+# WEBHOOK_NONCE_FILE="" keeps them in memory only (tests).
+_NONCE_FILE = Path(__file__).resolve().parent / "logs" / "webhook_nonces.jsonl"
+_nonces = NonceStore(ttl=NONCE_TTL_SECS,
+                     path=os.environ.get("WEBHOOK_NONCE_FILE", str(_NONCE_FILE)))
 
 
 def signed_by_plivo(request: Request, body: dict) -> bool:
