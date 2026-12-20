@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config/env.js";
 import { asSystem, systemQuery } from "../db/pool.js";
 import { hexId, safeEqual, scryptHashAsync, sha256, token } from "../utils/crypto.js";
+import * as Attempts from "./attempts.js";
 import { AuthError, forbidden, NotFoundError, ValidationError } from "../utils/errors.js";
 
 export const SESSION_SECS = 8 * 3600;
@@ -98,23 +99,17 @@ export async function signUp(fields, ip) {
 export async function checkPassword(email, password, ip) {
   const address = normalize(email).slice(0, 300);
   const secret = text(password).slice(0, MAX_PASSWORD);
-  const result = await asSystem(async (db) => {
-    const { rows: [admin] } = await db.query("SELECT * FROM admins WHERE email = $1", [address]);
-    const keys = LOCKOUTS.map((l) => ({ ...l, key: l.scope === "pair" ? `admin-pair:${address}|${ip}` : `admin-email:${address}` }));
-    for (const { key, max, secs } of keys) {
-      const { rows: [{ n }] } = await db.query("SELECT count(*)::int AS n FROM login_failures WHERE key = $1 AND at > now() - make_interval(secs => $2)", [key, secs]);
-      if (n >= max) return { locked: true };
-    }
+  const keys = [...LOCKOUTS.map((l) => ({ ...l, key: l.scope === "pair" ? `admin-pair:${address}|${ip}` : `admin-email:${address}`, forget: l.scope === "pair" })),
+    { ...Attempts.PER_ADDRESS, key: `admin-ip:${ip}`, forget: false }];
+  const taken = await Attempts.reserve(keys); // counted before the password is looked at
+  let result = { locked: true };
+  if (taken) {
+    const { rows: [admin] } = await systemQuery("SELECT * FROM admins WHERE email = $1", [address]);
     const attempt = await scryptHashAsync(secret, admin ? Buffer.from(admin.salt, "hex") : DUMMY_SALT);
     const ok = admin && !admin.disabled_at && isAllowed(address) && safeEqual(attempt, admin.hash);
-    if (!ok) {
-      for (const { key } of keys) await db.query("INSERT INTO login_failures (key) VALUES ($1)", [key]);
-      await db.query("DELETE FROM login_failures WHERE at < now() - interval '1 hour' AND key = ANY($1)", [keys.map((k) => k.key)]);
-      return { failed: true };
-    }
-    await db.query("DELETE FROM login_failures WHERE key = $1", [keys[0].key]);
-    return { admin };
-  });
+    if (ok) await asSystem((db) => Attempts.succeeded(db, taken));
+    result = ok ? { admin } : { failed: true };
+  }
   if (result.locked) throw new AuthError("Too many wrong passwords. Try again in a few minutes.");
   if (result.failed) {
     await audit(address || "unknown", "auth.login_failed", { detail: "wrong e-mail or password", ip }).catch(() => {});

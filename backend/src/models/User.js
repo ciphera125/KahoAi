@@ -14,6 +14,7 @@
 import { validAvatar } from "./avatars.js";
 import { ASSIGNABLE, can, permissionsOf } from "./permissions.js";
 import { summarize } from "./Billing.js";
+import * as Attempts from "./attempts.js";
 import * as Invite from "./Invite.js";
 import { randomBytes } from "node:crypto";
 import { asSystem, systemQuery } from "../db/pool.js";
@@ -158,36 +159,28 @@ export async function checkPassword(email, password, device, ip) {
   email = String(email ?? "").trim().toLowerCase().slice(0, 300);
   password = String(password ?? "").slice(0, MAX_PASSWORD);
   device = asToken(device);
-  return asSystem(async (db) => {
-    // Lands on the organization used last (users.org_id), or any other they are still in.
+  // Lands on the organization used last (users.org_id), or any other they are still in.
+  const found = await asSystem(async (db) => {
     const { rows } = await db.query(`SELECT u.id, u.name, u.email, u.company, u.created_at, u.seen_at, u.salt, u.hash, u.disabled_at, u.has_password,
         m.role, m.org_id, o.name AS org_name
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.org_id
       WHERE u.email = $1 ORDER BY (m.org_id = u.org_id) DESC, m.created_at LIMIT 1`, [email]);
-    const user = rows[0];
-    const trusted = Boolean(user && device && (await db.query("SELECT 1 FROM devices WHERE token_hash = $1 AND user_id = $2",
-      [sha256(device), user.id])).rowCount);
-    const keys = trusted ? [{ key: `device:${sha256(device)}`, max: 5, secs: 300 }]
-      : LOCKOUTS.map((l) => ({ ...l, key: l.scope === "pair" ? `pair:${email}|${ip}` : `email:${email}` }));
-    for (const { key, max, secs } of keys) {
-      const { rows: [{ n }] } = await db.query(
-        "SELECT count(*)::int AS n FROM login_failures WHERE key = $1 AND at > now() - make_interval(secs => $2)", [key, secs]);
-      if (n >= max) throw new AuthError("Too many wrong passwords. Try again in a few minutes.");
-    }
-    const attempt = await scryptHashAsync(password, user ? Buffer.from(user.salt, "hex") : DUMMY_SALT);
-    if (!user || !safeEqual(attempt, user.hash)) {
-      for (const { key } of keys) await db.query("INSERT INTO login_failures (key) VALUES ($1)", [key]);
-      await db.query("DELETE FROM login_failures WHERE at < now() - interval '1 hour' AND key = ANY($1)", [keys.map((k) => k.key)]);
-      return null;
-    }
-    await db.query("DELETE FROM login_failures WHERE key = ANY($1)", [keys.filter((k) => k.scope !== "email").map((k) => k.key)]);
-    // Said only once the password is right, so nobody can tell from the answer whether an address has an account.
-    if (user.disabled_at) throw new AuthError("This account has been switched off. Contact Kaho AI.", 403);
-    return publicUser(user);
-  }).then((user) => {
-    if (!user) throw new AuthError("That email and password do not match.");
-    return user;
+    const trusted = Boolean(rows[0] && device && (await db.query("SELECT 1 FROM devices WHERE token_hash = $1 AND user_id = $2",
+      [sha256(device), rows[0].id])).rowCount);
+    return { user: rows[0], trusted };
   });
+  const { user, trusted } = found;
+  const keys = trusted ? [{ key: `device:${sha256(device)}`, max: 5, secs: 300, forget: true }]
+    : [...LOCKOUTS.map((l) => ({ ...l, key: l.scope === "pair" ? `pair:${email}|${ip}` : `email:${email}`, forget: l.scope !== "email" })),
+      { ...Attempts.PER_ADDRESS, key: `ip:${ip}`, forget: false }];
+  const taken = await Attempts.reserve(keys); // counted before the password is looked at
+  if (!taken) throw new AuthError("Too many wrong passwords. Try again in a few minutes.");
+  const attempt = await scryptHashAsync(password, user ? Buffer.from(user.salt, "hex") : DUMMY_SALT);
+  if (!user || !safeEqual(attempt, user.hash)) throw new AuthError("That email and password do not match.");
+  await asSystem((db) => Attempts.succeeded(db, taken));
+  // Said only once the password is right, so nobody can tell from the answer whether an address has an account.
+  if (user.disabled_at) throw new AuthError("This account has been switched off. Contact Kaho AI.", 403);
+  return publicUser(user);
 }
 
 export async function changePassword(userId, current, next) {
