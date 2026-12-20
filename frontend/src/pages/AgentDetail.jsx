@@ -55,7 +55,7 @@ export default function AgentDetail() {
   if (!agent) return <Spinner />;
 
   const removeAgent = async () => {
-    if (!(await confirm({ title: `Delete ${agent.name}?`, text: "Its prompts are kept on the Prompts page. Numbers it answered go back to the default persona.", ok: "Delete agent" }))) return;
+    if (!(await confirm({ title: `Delete ${agent.name}?`, text: "Its prompts are kept on the Prompts page. Numbers it answered go back to the default persona.", ok: "Delete agent", hold: true }))) return;
     await del(`/api/agents/${agent.id}`); toast("Agent deleted."); navigate("/agents");
   };
 

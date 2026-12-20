@@ -31,8 +31,8 @@ export default function OrgDetail() {
   const sub = d.subscription;
   const waiting = (d.topups ?? []).filter((t) => t.status === "pending");
 
-  const act = async (title, text, ok, run, done) => {
-    if (!(await confirm({ title, text, ok }))) return;
+  const act = async (title, text, ok, run, done, hold = false) => {
+    if (!(await confirm({ title, text, ok, hold }))) return;
     try { await run(); toast(done); await load(); } catch (e) { toast(e.message, true); }
   };
   const rename = async () => {
@@ -307,7 +307,7 @@ function PeopleTab({ d, orgId, reload, act, confirm }) {
               <button type="button" className="ghost small-btn" onClick={async () => { try { await post(`/users/${m.id}/${m.disabled ? "enable" : "disable"}`); await reload(); } catch (e) { toast(e.message, true); } }}>{m.disabled ? "Switch on" : "Switch off"}</button>
               <button type="button" className="ghost small-btn" onClick={() => reset(m)}>Reset password</button>
               {<button type="button" className="ghost small-btn danger-text" onClick={() => act(`Remove ${m.name}?`, "They lose access to this organization at once. If it was their only one, their account is deleted.", "Remove",
-                () => del(`/orgs/${orgId}/members/${m.id}`), "Removed.")}>Remove</button>}
+                () => del(`/orgs/${orgId}/members/${m.id}`), "Removed.", true)}>Remove</button>}
             </div></td></tr>))}</tbody></table></div>
       {memberPager}
       {fresh && <TempPassword who={fresh} onClose={() => setFresh(null)} />}

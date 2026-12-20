@@ -20,7 +20,7 @@ export default function Numbers() {
   if (!numbers) return <Spinner />;
 
   const route = async (n, agentId) => { try { await post(`/api/numbers/${n.id}/agent`, { agent_id: agentId || null }); toast("Saved. The next call to this number uses it."); load(); } catch (e) { toast(e.message, true); } };
-  const remove = async (n) => { if (!(await confirm({ title: `Delete ${n.number}?`, text: "The number and its saved credentials are removed from the Studio.", ok: "Delete" }))) return; await del(`/api/numbers/${n.id}`); toast("Number deleted."); load(); };
+  const remove = async (n) => { if (!(await confirm({ title: `Delete ${n.number}?`, text: "The number and its saved credentials are removed from the Studio.", ok: "Delete", hold: true }))) return; await del(`/api/numbers/${n.id}`); toast("Number deleted."); load(); };
 
   return (
     <section>

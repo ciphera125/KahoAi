@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { pageNumbers, paginate, SIZES } from "./paginate.js";
 import { avatarKind } from "./avatar.js";
 import { ActionMenu } from "./components/motion/Menu.jsx";
+import { HoldButton } from "./components/motion/HoldButton.jsx";
 
 /* ---------- icons (same set as the original Studio) ---------- */
 const PATHS = {
@@ -182,7 +183,9 @@ export function useConfirm() {
       <p className="sub">{state.text}</p>
       <div className="actions" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="ghost" onClick={() => { state.resolve(false); setState(null); }}>Cancel</button>
-        <button type="button" className="danger" onClick={() => { state.resolve(true); setState(null); }}>{state.ok || "Confirm"}</button>
+        {state.hold
+          ? <HoldButton onConfirm={() => { state.resolve(true); setState(null); }}>{state.ok || "Confirm"}</HoldButton>
+          : <button type="button" className="danger" onClick={() => { state.resolve(true); setState(null); }}>{state.ok || "Confirm"}</button>}
       </div>
     </Modal>
   );

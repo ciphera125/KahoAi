@@ -24,7 +24,7 @@ const set = (patch) => { Object.assign(state, patch); lists.forEach((l) => l.tel
 export const media = { reduced: (v) => set({ reduced: v }), fine: (v) => set({ fine: v }) };
 
 for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "SVGElement", "Element", "Node", "Event", "MouseEvent",
-  "KeyboardEvent", "PointerEvent", "FocusEvent", "MutationObserver", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
+  "KeyboardEvent", "PointerEvent", "FocusEvent", "MutationObserver", "CustomEvent", "NodeFilter", "DocumentFragment", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
   const value = key === "window" ? window : window[key];
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: typeof value === "function" && /^[a-z]/.test(key) ? value.bind(window) : value });
 }

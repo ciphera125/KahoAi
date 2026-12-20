@@ -70,7 +70,7 @@ export default function Contacts() {
     if (!selected.size) return toast("Select contacts first.", true);
     const ids = [...selected];
     if (action === "delete") {
-      if (!(await confirm({ title: `Delete ${ids.length} contacts?`, text: "Their numbers and tags go with them.", ok: "Delete" }))) return;
+      if (!(await confirm({ title: `Delete ${ids.length} contacts?`, text: "Their numbers and tags go with them.", ok: "Delete", hold: true }))) return;
       const r = bulkMessage("deleted", await runEach(ids, (id) => del(`/api/contacts/${id}`)));
       toast(r.text, r.bad);
     } else if (action === "dnc") {

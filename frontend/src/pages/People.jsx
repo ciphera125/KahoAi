@@ -54,11 +54,11 @@ export default function People() {
   const summaryOf = (id) => roles.find((r) => r.id === id)?.summary ?? "";
   const changeRole = async (u, next) => { try { await patch(`/api/team/${u.id}`, { role: next }); toast(`${u.name} is now ${labelOf(next)}.`); load(); } catch (e) { toast(e.message, true); } };
   const remove = async (u) => {
-    if (!(await confirm({ title: `Remove ${u.name}?`, text: "They lose access immediately and every browser they are signed in on is signed out.", ok: "Remove" }))) return;
+    if (!(await confirm({ title: `Remove ${u.name}?`, text: "They lose access immediately and every browser they are signed in on is signed out.", ok: "Remove" , hold: true}))) return;
     try { await del(`/api/team/${u.id}`); toast(`${u.name} removed.`); load(); } catch (e) { toast(e.message, true); }
   };
   const makeCode = async () => { try { await post("/api/invites", { role }); toast(`Invite code made for ${labelOf(role)}.`); loadCodes(); } catch (e) { toast(e.message, true); } };
-  const cancel = async (c) => { try { await del(`/api/invites/${encodeURIComponent(c.code)}`); toast("Code cancelled."); loadCodes(); } catch (e) { toast(e.message, true); } };
+  const cancel = async (c) => { if (!(await confirm({ title: "Cancel this invite code?", text: "It stops working at once.", ok: "Cancel the code", hold: true }))) return; try { await del(`/api/invites/${encodeURIComponent(c.code)}`); toast("Code cancelled."); loadCodes(); } catch (e) { toast(e.message, true); } };
   const copy = (code) => navigator.clipboard.writeText(code).then(() => toast("Code copied. They enter it when they create their account."), () => toast("Could not copy; select the code instead.", true));
   // Only an admin changes roles or removes people, and never their own (the server holds the same rule).
   const canChange = (u) => admin && can(me, "team.roles") && u.id !== me.id;
